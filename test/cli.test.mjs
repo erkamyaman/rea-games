@@ -195,11 +195,13 @@ test("verify all --port skips games without that port, but fails when no game ha
 });
 
 test("new and list exit 2 on extra arguments before running", () => {
+  const gamesDir = path.join(root, "games");
+  const beforeGames = fs.readdirSync(gamesDir).sort();
   const n = run("new", "bbb", "ccc");
   assert.equal(n.status, 2);
   assert.equal(n.stderr.trim(), "rea-games: new takes one game, got: bbb ccc");
   assert.equal(n.stdout, "");
-  assert.equal(fs.existsSync(path.join(root, "games", "bbb")), false);
+  assert.deepEqual(fs.readdirSync(gamesDir).sort(), beforeGames);
 
   const l = run("list", "extra");
   assert.equal(l.status, 2);
