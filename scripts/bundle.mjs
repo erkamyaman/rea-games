@@ -128,16 +128,17 @@ const USAGE = `usage: node scripts/bundle.mjs           rebuild docs/play/*.html
 `;
 
 function main() {
-  if (process.argv.includes("--help") || process.argv.includes("-h")) {
-    console.log(USAGE);
-    return;
-  }
-  const extra = process.argv.slice(2).filter((a) => a !== "--check");
+  const args = process.argv.slice(2);
+  const extra = args.filter((a) => !["--check", "--help", "-h"].includes(a));
   if (extra.length) {
     console.error(`bundle.mjs: unknown option "${extra[0]}"`);
     process.exit(2);
   }
-  const check = process.argv.includes("--check");
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(USAGE);
+    return;
+  }
+  const check = args.includes("--check");
   const { failed, stale } = bundleAll(root, { check });
   if (check) {
     for (const page of stale) console.log("stale " + page);
