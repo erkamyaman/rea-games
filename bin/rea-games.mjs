@@ -44,6 +44,10 @@ async function main() {
     }
   }
   if (cmd === "list") {
+    if (rest.length > 0) {
+      console.error(`rea-games: list takes no arguments, got: ${rest.join(" ")}`);
+      process.exit(2);
+    }
     for (const g of listGames(root)) {
       const { dir, meta } = loadGame(root, g);
       const cd = path.join(dir, "cases");
@@ -57,6 +61,10 @@ async function main() {
   if (cmd === "new") {
     if (!rest[0]) {
       console.error("usage: rea-games new <game>   (lowercase letters, digits and dashes)");
+      process.exit(2);
+    }
+    if (rest.length > 1) {
+      console.error(`rea-games: new takes one game, got: ${rest.join(" ")}`);
       process.exit(2);
     }
     console.log("created", scaffold(root, rest[0]));
