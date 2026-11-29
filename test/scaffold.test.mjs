@@ -69,4 +69,3 @@ test("writes a web page with the shared nav, title and head tags", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
-
