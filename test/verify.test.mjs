@@ -349,3 +349,35 @@ test("a .json.gz that is not gzip names its file and the other cases still run",
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+// A port that answers like ECHO_PORT, after `change` has had its way with the answer.
+const portThat = (change) => `let s = "";
+process.stdin.on("data", (d) => (s += d));
+process.stdin.on("end", () => {
+  const c = JSON.parse(s);
+  const out = { trace: c.trace, tapeUsed: c.tape.length };
+  (${change})(out);
+  process.stdout.write(JSON.stringify(out));
+});
+`;
+
+test("verify names where the trace differs and how many random numbers a port used (issue #200)", () => {
+  const ports = {
+    trace: portThat("(out) => { out.trace[1].s = 7; }"),
+    tape: portThat("(out) => { out.tapeUsed = 0; }"),
+    both: portThat("(out) => { out.trace[0].s = 5; out.tapeUsed = 3; }"),
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures]), [
+      ["trace", 0, [{ file: "one.json", problem: "trace differs at [1].s: 1 != 7" }]],
+      ["tape", 0, [{ file: "one.json", problem: "used 0 of the 1 recorded random numbers" }]],
+      // A differing trace is reported first: the random-number count is only checked on an identical trace.
+      ["both", 0, [{ file: "one.json", problem: "trace differs at [0].s: 0 != 5" }]],
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
