@@ -106,4 +106,4 @@ printed only `Unexpected end of JSON input`, so `list`, `record`, `pack` and `ve
 broken. Wrap the parse in `loadGame` and report the path relative to the repository, keeping the parser's message;
 when several files can fail the same way, name the one that failed.
 
-**A landmark wrapper changed the layout of the page inside it.** Wrapping a play page in `<main>` and giving `main` a flex column made the nav and canvas wrapper flex children, which changes how they size and centre. Give the wrapper `display: contents` when it only adds semantics, so the existing layout is kept.
+**A landmark wrapper changed the layout of the page inside it.** A semantic `<main>` must stay in the accessibility tree, so avoid `display: contents` on the landmark. Use a real flex layout, let the page grow and scroll when its contents need more height, and set fixed-size game wrappers to `flex: 0 0 auto` so headings do not distort the canvas.
