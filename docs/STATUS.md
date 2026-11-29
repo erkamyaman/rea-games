@@ -128,5 +128,4 @@ Minesweeper is a trademark; see `NOTICE`.
 - Agent plugin manifests: `.claude-plugin` (Claude), `.codex-plugin` (Codex), and `.agents/plugins/marketplace.json`
   (agent-agnostic marketplace). `test/plugin.test.mjs` keeps both `plugin.json` versions equal to `package.json`.
   They have not been installed end-to-end here.
-- `node games/dino/record.mjs --visual` reads unpacked `cases/*.json`; run `rea-games record dino` first (it also clears packed copies).
 - CI ([`.github/workflows/verify.yml`](https://github.com/erkamyaman/rea-games/actions/workflows/verify.yml)) runs on every push; recent runs on `main` pass.
