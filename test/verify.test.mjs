@@ -73,6 +73,24 @@ test("a broken game.json is summarized and the next game still runs", () => {
   }
 });
 
+test("a game.json without a ports object is summarized and the next game still runs", () => {
+  for (const content of ['{"name":"a"}', '{"name":"a","ports":null}', '{"name":"a","ports":[]}', "null"]) {
+    const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+    try {
+      fs.writeFileSync(path.join(root, "games", "a", "game.json"), content);
+      const results = verifyGames(root, ["a", "b"], "web", quiet);
+      assert.equal(results.length, 2);
+      assert.equal(results[0].error, 'games/a/game.json has no "ports" object');
+      assert.equal(results[1].passed, 1);
+      const [failed, passed] = summaryLines(results);
+      assert.match(failed, /^a +=> FAIL games\/a\/game\.json has no "ports" object$/);
+      assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test("a missing build command names the command and for cargo and dotnet says what to install", () => {
   const missingCargo = { build: ["cargo", "build"] };
   const missingDotnet = { build: ["dotnet", "build"] };
@@ -348,6 +366,63 @@ test("a .json.gz that is not gzip names its file and the other cases still run",
     assert.deepEqual(r.failures, [{ file: "bad.json.gz", problem: "cannot read the case (incorrect header check)" }]);
     assert.ok(lines.includes("  FAIL bad.json.gz: cannot read the case (incorrect header check)"), lines.join("\n"));
     assert.ok(lines.includes("  ok   one.json  (2 inputs)"), lines.join("\n"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A port that answers like ECHO_PORT, after `change` has had its way with the answer.
+const portThat = (change) => `let s = "";
+process.stdin.on("data", (d) => (s += d));
+process.stdin.on("end", () => {
+  const c = JSON.parse(s);
+  const out = { trace: c.trace, tapeUsed: c.tape.length };
+  (${change})(out);
+  process.stdout.write(JSON.stringify(out));
+});
+`;
+
+test("verify names where the trace differs and how many random numbers a port used (issue #200)", () => {
+  const ports = {
+    trace: portThat("(out) => { out.trace[1].s = 7; }"),
+    tape: portThat("(out) => { out.tapeUsed = 0; }"),
+    both: portThat("(out) => { out.trace[0].s = 5; out.tapeUsed = 3; }"),
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures]), [
+      ["trace", 0, [{ file: "one.json", problem: "trace differs at [1].s: 1 != 7" }]],
+      ["tape", 0, [{ file: "one.json", problem: "used 0 of the 1 recorded random numbers" }]],
+      // A differing trace is reported first: the random-number count is only checked on an identical trace.
+      ["both", 0, [{ file: "one.json", problem: "trace differs at [0].s: 0 != 5" }]],
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a port may print its result as pretty-printed JSON, after a banner or not (issue #199)", () => {
+  const answer = (before, indent) =>
+    `let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const c = JSON.parse(s); ` +
+    `process.stdout.write(${JSON.stringify(before)} + JSON.stringify({ trace: c.trace, tapeUsed: c.tape.length }, null, ${indent}) + "\\n"); });\n`;
+  const ports = {
+    pretty: answer("", 2),
+    banner: answer("Godot Engine v4.4.1.stable\n", 0),
+    bannerpretty: answer("Godot Engine v4.4.1.stable\n\n", 2),
+    notjson: 'process.stdout.write("hello\\n{ not json\\n");\n',
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures[0]?.problem]), [
+      ["pretty", 1, undefined],
+      ["banner", 1, undefined],
+      ["bannerpretty", 1, undefined],
+      ["notjson", 0, "port printed something that is not JSON"],
+    ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { mulberry32 } from "../../lib/rng.mjs";
 import { openOriginal, CLOCK0 } from "./driver.mjs";
 import { firstDiff } from "../../lib/compare.mjs";
+import { loadCases as loadCaseFiles } from "../../lib/verify.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TREX_W = 44;
@@ -252,17 +253,26 @@ export function buildSpecs() {
   return S;
 }
 
-export async function record() {
-  const outDir = path.join(here, "cases");
+export async function record({ dir = here, specs = buildSpecs(), run = runCase } = {}) {
+  const outDir = path.join(dir, "cases");
   fs.mkdirSync(outDir, { recursive: true });
-  for (const f of fs.readdirSync(outDir)) if (f.endsWith(".json")) fs.rmSync(path.join(outDir, f));
+  const stageDir = fs.mkdtempSync(path.join(outDir, ".record-"));
   let frames = 0;
-  const specs = buildSpecs();
-  for (const spec of specs) {
-    const c = await runCase(spec);
-    delete c._o;
-    fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify(c));
-    frames += c.inputs.length;
+  try {
+    for (const spec of specs) {
+      const c = await run(spec);
+      delete c._o;
+      fs.writeFileSync(path.join(stageDir, `${c.name}.json`), JSON.stringify(c));
+      frames += c.inputs.length;
+    }
+    for (const f of fs.readdirSync(outDir)) {
+      if (f.endsWith(".json") || f.endsWith(".json.gz")) fs.rmSync(path.join(outDir, f));
+    }
+    for (const f of fs.readdirSync(stageDir)) {
+      fs.renameSync(path.join(stageDir, f), path.join(outDir, f));
+    }
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
   }
   return { cases: specs.length, inputs: frames };
 }
@@ -316,19 +326,23 @@ export function coverage(cases) {
   return cov;
 }
 
-export function loadCases() {
-  const dir = path.join(here, "cases");
-  return fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+export function loadCases(dir = here) {
+  return loadCaseFiles(dir).map(({ file, raw, readError }) => {
+    if (readError) throw new Error(`${file}: ${readError}`);
+    return JSON.parse(raw);
+  });
 }
 
 // Same inputs, other visual-stream seeds (clouds, stars, ground bumps, blinks): the trace must not change.
-export async function checkVisualIndependence(log = console.log) {
+export async function checkVisualIndependence(log = console.log, { dir = here, open = openOriginal } = {}) {
+  const cases = loadCases(dir);
+  if (cases.length === 0) {
+    throw new Error("no recorded cases in games/dino/cases; run: rea-games record dino");
+  }
   let bad = 0;
-  const cases = loadCases();
   for (const c of cases) {
-    const spec = buildSpecs().find((s) => s.name === c.name);
     for (const vs of [1, 987654321]) {
-      const o = await openOriginal({ seed: c.seed, visualSeed: vs });
+      const o = await open({ seed: c.seed, visualSeed: vs });
       try {
         const trace = [await o.initial()];
         for (const inp of c.inputs) trace.push((await o.step({ ...inp, animEnd: inp.animEnd === true })).state);
@@ -338,16 +352,27 @@ export async function checkVisualIndependence(log = console.log) {
       } finally { await o.close(); }
     }
     log(`  visual-seed check ${c.name}: ${c.inputs.length} frames x 2 seeds`);
-    void spec;
   }
-  return bad;
+  return { checked: cases.length, bad };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export function formatVisualSummary({ checked, bad }) {
+  const n = `${checked} ${checked === 1 ? "case" : "cases"}`;
+  return bad
+    ? `${bad} ${bad === 1 ? "trace" : "traces"} changed with the visual seed (${n} checked)`
+    : `all traces identical with other visual seeds (${n} checked)`;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   if (process.argv.includes("--visual")) {
-    const bad = await checkVisualIndependence();
-    console.log(bad ? `${bad} traces changed with the visual seed` : "all traces identical with other visual seeds");
-    process.exit(bad ? 1 : 0);
+    try {
+      const result = await checkVisualIndependence();
+      console.log(formatVisualSummary(result));
+      process.exit(result.bad ? 1 : 0);
+    } catch (e) {
+      console.error(e.message);
+      process.exit(1);
+    }
   }
   console.log(await record());
   console.log(JSON.stringify(coverage(loadCases()), null, 1));

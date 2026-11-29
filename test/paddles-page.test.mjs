@@ -35,8 +35,10 @@ function openPage(html, { confirm = true } = {}) {
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
   };
   const window = { devicePixelRatio: 1, confirm: () => confirm, addEventListener() {} };
-  vm.runInNewContext(script, {
-    document, window, Math,
+  // the page keeps its game to itself; the tests read it through `seen.game`
+  const seen = {};
+  vm.runInNewContext(script.replace("const game = new Paddles(", "const game = seen.game = new Paddles("), {
+    document, window, Math, seen,
     performance: { now: () => now },
     requestAnimationFrame: (fn) => { frame = fn; },
   });
@@ -48,7 +50,14 @@ function openPage(html, { confirm = true } = {}) {
     tick();
   };
   tick();
-  return { key, tick, title: () => el("msgtitle").textContent, live: () => el("live").textContent };
+  // one keydown or keyup event; returns whether the page blocked the browser's own handling of it
+  const send = (type, k, mods = {}) => {
+    const e = { key: k, repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods, defaultPrevented: false };
+    e.preventDefault = () => { e.defaultPrevented = true; };
+    for (const fn of listeners[type]) fn(e);
+    return e.defaultPrevented;
+  };
+  return { key, send, tick, game: seen.game, title: () => el("msgtitle").textContent, live: () => el("live").textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -79,5 +88,33 @@ for (const [name, read] of Object.entries(pages)) {
     for (let i = 0; i < 60 * 600 && !/wins/.test(page.live()); i++) page.tick();
     assert.match(page.title(), /^(Left|Right) wins 9 to \d$/);
     assert.equal(page.live(), page.title());
+  });
+
+  test(`${name}: Ctrl and Cmd shortcuts are left to the browser (issue #202)`, () => {
+    const page = openPage(read());
+    for (const mod of ["ctrlKey", "metaKey"]) {
+      for (const k of ["p", "P", "0", "1", "q", "ArrowUp"]) {
+        assert.equal(page.send("keydown", k, { [mod]: true }), false, `${mod}+${k} keydown should not be blocked`);
+        assert.equal(page.send("keyup", k, { [mod]: true }), false, `${mod}+${k} keyup should not be blocked`);
+      }
+    }
+    // Ctrl+0 and Cmd+0 (reset zoom) did not start Watch mode from the menu
+    assert.equal(page.game.playing, false);
+    assert.equal(page.title(), "Paddles");
+    // plain keys work as before: 2 starts a two-player game, P moves the right paddle up while held
+    assert.equal(page.send("keydown", "2"), true);
+    assert.equal(page.game.playing, true);
+    assert.equal(page.send("keydown", "p"), true);
+    assert.equal(page.game.paddles[1].up, 1);
+    assert.equal(page.send("keyup", "p"), true);
+    assert.equal(page.game.paddles[1].up, 0);
+    // Ctrl+P while playing does not move the paddle
+    page.send("keydown", "p", { ctrlKey: true });
+    assert.equal(page.game.paddles[1].up, 0);
+    // a key let go while Ctrl is down still stops the paddle
+    page.send("keydown", "q");
+    assert.equal(page.game.paddles[0].up, 1);
+    page.send("keyup", "q", { ctrlKey: true });
+    assert.equal(page.game.paddles[0].up, 0);
   });
 }
