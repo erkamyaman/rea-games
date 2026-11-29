@@ -256,15 +256,24 @@ export function buildSpecs() {
 export async function record({ dir = here, specs = buildSpecs(), run = runCase } = {}) {
   const outDir = path.join(dir, "cases");
   fs.mkdirSync(outDir, { recursive: true });
-  for (const f of fs.readdirSync(outDir)) if (f.endsWith(".json")) fs.rmSync(path.join(outDir, f));
+  const stageDir = fs.mkdtempSync(path.join(outDir, ".record-"));
   let frames = 0;
-  for (const spec of specs) {
-    const c = await run(spec);
-    delete c._o;
-    fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify(c));
-    frames += c.inputs.length;
+  try {
+    for (const spec of specs) {
+      const c = await run(spec);
+      delete c._o;
+      fs.writeFileSync(path.join(stageDir, `${c.name}.json`), JSON.stringify(c));
+      frames += c.inputs.length;
+    }
+    for (const f of fs.readdirSync(outDir)) {
+      if (f.endsWith(".json") || f.endsWith(".json.gz")) fs.rmSync(path.join(outDir, f));
+    }
+    for (const f of fs.readdirSync(stageDir)) {
+      fs.renameSync(path.join(stageDir, f), path.join(outDir, f));
+    }
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
   }
-  for (const f of fs.readdirSync(outDir)) if (f.endsWith(".json.gz")) fs.rmSync(path.join(outDir, f)); // packed copies would go stale
   return { cases: specs.length, inputs: frames };
 }
 

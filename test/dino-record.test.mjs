@@ -136,12 +136,16 @@ test("record removes stale packed .json.gz copies after a successful run so load
     await assert.rejects(
       () => dinoRecord.record({
         dir: root,
-        specs: [{ name: "a" }],
-        run: async () => { throw new Error("boom"); },
+        specs: [{ name: "a" }, { name: "b" }],
+        run: async (spec) => {
+          if (spec.name === "b") throw new Error("boom");
+          return makeCase(spec.name, 1);
+        },
       }),
       /boom/,
     );
     assert.deepEqual(fs.readdirSync(cd).sort(), ["a.json.gz", "old.json.gz"]);
+    assert.equal(dinoRecord.loadCases(root).length, 2);
 
     const res = await dinoRecord.record({
       dir: root,
