@@ -80,8 +80,8 @@ summary
   2048 / godot         => 19/19 cases identical, 24044 inputs, 24063 recorded states
   2048 / bevy          => 19/19 cases identical, 24044 inputs, 24063 recorded states
   2048 / unity         => 19/19 cases identical, 24044 inputs, 24063 recorded states
-  blocks / web        => 36/36 cases identical, 104208 inputs, 104244 recorded states
-  blocks / godot        => 36/36 cases identical, 104208 inputs, 104244 recorded states
+  blocks / web         => 36/36 cases identical, 104208 inputs, 104244 recorded states
+  blocks / godot       => 36/36 cases identical, 104208 inputs, 104244 recorded states
   blocks / bevy        => 36/36 cases identical, 104208 inputs, 104244 recorded states
   bricks / web         => 37/37 cases identical, 209600 inputs, 209637 recorded states
   canvas-bird / web    => 30/30 cases identical, 68409 inputs, 68439 recorded states
