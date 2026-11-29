@@ -3,9 +3,12 @@
 Original: Canvas Bird (MIT), vendored unmodified in `originals/canvas-bird` (`app.js`, about 300 lines, one IIFE).
 The port in `ports/web/bird.mjs` was written from this page, not by translating `app.js`.
 
-## What was recorded and how
+## What was recorded
 
-The page runs unmodified in headless Chrome (`driver.mjs`). 
+The page runs unmodified in headless Chrome (`driver.mjs`). Its state is inside the IIFE, so it is observed
+black-box through the canvas 2D context: `clearRect`, `drawImage`, `fillText` and `strokeText` are wrapped
+(and so are the `fillStyle` / `strokeStyle` setters, to keep the raw string that was assigned). What one frame
+holds is under State that is compared.
 
 Only its inputs are replaced:
 
@@ -21,15 +24,12 @@ Only its inputs are replaced:
 A case is `{seed, tape, inputs: [{dt, click}], trace}`. `trace[0]` is the frame `window.onload` draws before any
 step, `trace[i]` is the frame of `inputs[i-1]`. The inputs come from small scripted players that look only at the
 previous frame's draw list (`record.mjs`), so they react to the game; the port gets the inputs and the tape and
-nothing else.
+nothing else. There are 30 cases (see Coverage).
 
 ## State that is compared
 
-Its state is inside the IIFE, so it is observed
-black-box through the canvas 2D context: `clearRect`, `drawImage`, `fillText` and `strokeText` are wrapped
-(and so are the `fillStyle` / `strokeStyle` setters, to keep the raw string that was assigned). Everything the
-player can see is one of those calls, so a frame is the list of its calls, as strings, numbers printed exactly
-as JavaScript prints them (nothing is rounded):
+Everything the player can see is one of the wrapped calls, so a frame (one entry of `trace`) is the list of its
+calls, as strings, numbers printed exactly as JavaScript prints them (nothing is rounded):
 
 | string | call |
 |---|---|
@@ -53,7 +53,15 @@ as JavaScript prints them (nothing is rounded):
 
 ## Randomness (the tape order)
 
-`Math.random` is a seeded generator; every value it hands out is saved as `tape`. At the start of a round, five new pipe sets are made, one random number each, in order 0..4, and those first five numbers fix the gap heights of the five sets. When a pipe is recycled, one random number is taken for a new offset, but its `y` is not recomputed: `yOffset` is stored and never used. Later random numbers are therefore consumed (and must be, to keep the tape in step) but change nothing on screen.
+`Math.random` is a seeded generator; every value it hands out is saved as `tape`. Numbers are taken in two places:
+
+- **A round starts** (the click handler, when no round is on): five new pipe sets are made, one random number each,
+  in order 0..4.
+- **A pipe is recycled** (an up pipe at x <= -64): one random number is taken for a new offset.
+
+The gap heights of the five sets are fixed by the first five random numbers of a round. Recycled pipes get a new
+random offset but their `y` is not recomputed (`yOffset` is stored and never used; see Quirks), so the later random
+numbers are consumed (and must be, to keep the tape in step) but change nothing on screen.
 
 ## Order of operations in one step
 
@@ -143,8 +151,8 @@ Two clocks are compared with `now - counter > 33.33`:
 
 ## Coverage
 
-Read off the traces by `analyze()` in `record.mjs`, not from the port. 30 cases, 68,409 inputs, 68,439 recorded frames (28 MB of JSON), seeds 1 to 41, steps of 8, 16.667, 20, 33, 50
-and 100 ms (and a random mix of all six).
+Read off the traces by `analyze()` in `record.mjs`, not from the port. 30 cases, 68,409 inputs, 68,439 recorded
+frames (28 MB of JSON), seeds 1 to 41, steps of 8, 16.667, 20, 33, 50 and 100 ms (and a random mix of all six).
 
 | what | count |
 |---|---|
