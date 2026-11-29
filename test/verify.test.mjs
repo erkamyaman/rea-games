@@ -349,3 +349,28 @@ test("a .json.gz that is not gzip names its file and the other cases still run",
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a port may print its result as pretty-printed JSON, after a banner or not (issue #199)", () => {
+  const answer = (before, indent) =>
+    `let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const c = JSON.parse(s); ` +
+    `process.stdout.write(${JSON.stringify(before)} + JSON.stringify({ trace: c.trace, tapeUsed: c.tape.length }, null, ${indent}) + "\\n"); });\n`;
+  const ports = {
+    pretty: answer("", 2),
+    banner: answer("Godot Engine v4.4.1.stable\n", 0),
+    bannerpretty: answer("Godot Engine v4.4.1.stable\n\n", 2),
+    notjson: 'process.stdout.write("hello\\n{ not json\\n");\n',
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures[0]?.problem]), [
+      ["pretty", 1, undefined],
+      ["banner", 1, undefined],
+      ["bannerpretty", 1, undefined],
+      ["notjson", 0, "port printed something that is not JSON"],
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
