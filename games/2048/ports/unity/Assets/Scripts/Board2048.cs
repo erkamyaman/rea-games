@@ -1,6 +1,7 @@
 // Playable 2048 in Unity: arrow keys / WASD move, R restarts, K keeps playing after 2048.
 // The rules are Game2048.cs, the same file the headless runner checks. Drawn with IMGUI and
-// read from IMGUI key events, so the scene needs no assets and works with either input setting.
+// read from IMGUI key events, so the scene needs no assets. IMGUI gets key events only when
+// Active Input Handling is Input Manager (Old), as this project is set, or Both.
 using System.Collections.Generic;
 using ReaGames;
 using UnityEngine;
