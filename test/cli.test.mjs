@@ -131,10 +131,10 @@ export function record() {
 test("verify --port with no value, or followed by a flag, exits 2 with the game's ports", () => {
   const r = run("verify", "2048", "--port", "--something");
   assert.equal(r.status, 2);
-  assert.equal(r.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy)");
+  assert.equal(r.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy, unity)");
   const end = run("verify", "2048", "--port");
   assert.equal(end.status, 2);
-  assert.equal(end.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy)");
+  assert.equal(end.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy, unity)");
 });
 
 test("verify and pack with a second game name exit 2 before anything runs", () => {

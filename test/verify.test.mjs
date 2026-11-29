@@ -73,16 +73,19 @@ test("a broken game.json is summarized and the next game still runs", () => {
   }
 });
 
-test("a missing build command names the command and for cargo points to rustup", () => {
+test("a missing build command names the command and for cargo and dotnet says what to install", () => {
   const missingCargo = { build: ["cargo", "build"] };
+  const missingDotnet = { build: ["dotnet", "build"] };
   const missingGeneric = { build: ["rea-games-no-such-builder"] };
-  const root = makeRoot({ a: { bevy: missingCargo, other: missingGeneric } });
+  const root = makeRoot({ a: { bevy: missingCargo, unity: missingDotnet, other: missingGeneric } });
   const savedPath = process.env.PATH;
-  process.env.PATH = ""; // ensure cargo cannot be found even on machines with Rust installed
+  process.env.PATH = ""; // ensure cargo and dotnet cannot be found even on machines that have them
   try {
     const results = verifyGames(root, ["a"], null, quiet);
     const bevy = results.find((r) => r.port === "bevy");
     assert.equal(bevy.error, "build of a/bevy failed: cargo not found (install Rust from https://rustup.rs)");
+    const unity = results.find((r) => r.port === "unity");
+    assert.equal(unity.error, "build of a/unity failed: dotnet not found (install the .NET 10 SDK from https://dot.net)");
     const other = results.find((r) => r.port === "other");
     assert.equal(other.error, "build of a/other failed: rea-games-no-such-builder not found");
   } finally {

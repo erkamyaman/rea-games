@@ -1,7 +1,8 @@
 # Status
 
 What works today and how it was checked. Numbers are what `node bin/rea-games.mjs verify all` printed on the day this
-was written (Linux container, Node 22, Chromium from Playwright). Nothing here was run on macOS or Windows.
+was written (Linux container, Node 22, Chromium from Playwright). Nothing here was run on macOS, and only the 2048 Unity port
+(see its section) was checked on Windows.
 
 ## Verified
 
@@ -10,6 +11,7 @@ was written (Linux container, Node 22, Chromium from Playwright). Nothing here w
 | 2048 | web (JS) | 19 | 24,044 inputs | all identical |
 | 2048 | Rust (`game2048-core` through `game2048-runner`) | 19 | 24,044 inputs | all identical |
 | 2048 | Godot 4.4.1 (GDScript, headless) | 19 | 24,044 inputs | all identical |
+| 2048 | Unity (C#, `dotnet` runner, no editor) | 19 | 24,044 inputs | all identical |
 | Dino | web (JS) | 29 | 63,000 frames | all identical, exact comparison |
 | Dino | Godot 4.4.1 (GDScript, headless) | 29 | 63,000 frames | all identical, exact comparison |
 | Dino | Rust (`dino-core` through `dino-runner`) | 29 | 63,000 frames | all identical, exact comparison |
@@ -35,6 +37,12 @@ by their authors with no errors; they have not been played by a person. The Bloc
 ## 2048 Bevy port
 
 `game2048-core` through `game2048-runner` is verified (spawn odds 0.9 to 0.8: 3 of 19 pass; win threshold 2048 to 4096: 16 of 19 pass). The Bevy window (0.19, 2D) compiles, and a screenshot taken under Xvfb with software rendering shows the board and tile numbers. Keys, swipe, restart and keep-playing were not tried; only the starting board was seen. The tile colours are the web port's own dark palette, not the original's. This port replaced the earlier plain-Rust 2048 runner, which had the same logic and no window.
+
+## 2048 Unity port
+
+The rules are one plain C# file (`ports/unity/Assets/Scripts/Game2048.cs`, no `UnityEngine` types, C# 9 so Unity 6 compiles it). `verify` checks it through `ports/unity/runner`, a .NET 10 console project that compiles that same file, so the Unity editor is not needed. Checked on Windows with .NET SDK 10.0.404: 19 of 19 cases identical. Breaking it showed `verify` fails: spawn odds 0.9 to 0.8: 3 of 19 pass; win threshold 2048 to 4096: 16 of 19; `terminated` ignoring keep-playing: 18 of 19; a merged tile allowed to merge again: 4 of 19; free cells listed row by row: 0 of 19.
+
+The scene (`Assets/Scenes/Main.unity`, Unity 6000.3.13f1, IMGUI only) was built as a Windows player and played with the arrow keys, WASD and R: tiles slide and merge, the score counts and best survives a restart. The win and game-over overlays and the K key were not reached on screen. Not tried: macOS, Linux, other Unity versions, WebGL or mobile builds.
 
 ## Dino engine ports: what is and is not proven
 
@@ -120,7 +128,7 @@ Minesweeper is a trademark; see `NOTICE`.
 - The Dino and Canvas Bird originals are small copies of open-source projects (see `NOTICE`), not the commercial games.
 - Dino's first key press starts a second update chain in the original (two updates per frame); the port reproduces it.
   It was found by comparing, and is written up in `games/dino/GAME.md`.
-- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles and Mines have a web port only, and Unity has not been started. For 2048, the Godot playable scene (`main.tscn`) was loaded
+- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles and Mines have a web port only, and Unity has 2048 only (see below). For 2048, the Godot playable scene (`main.tscn`) was loaded
   headless and fed key presses without errors; nobody has looked at it on screen. Godot 4.4.1 was downloaded from the
   official release and checked against the published SHA-512 before use. Breaking the GDScript port (spawn odds, win
   threshold) made 16 and 3 of 19 cases pass, so the check bites there too.

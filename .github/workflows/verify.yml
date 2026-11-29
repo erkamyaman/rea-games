@@ -12,6 +12,8 @@ jobs:
       - name: Play pages match their web ports
         run: node scripts/bundle.mjs --check
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Godot 4.4.1 (checked against the published SHA-512)
         run: |

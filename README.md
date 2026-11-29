@@ -112,7 +112,7 @@ node bin/rea-games.mjs verify my-game --port web
 node bin/rea-games.mjs pack all           # gzip the cases for git
 ```
 
-Needs Node 22. Browser games also need Playwright with Chromium (`npm install --no-save playwright && npx playwright install chromium`); for a Playwright install outside the repository, point `PLAYWRIGHT_PATH` at its `playwright` folder (`export PLAYWRIGHT_PATH=/usr/local/lib/node_modules/playwright` before the record command). The Rust ports need `cargo`, the Godot one a Godot 4.4 binary (`REA_GODOT=/path/to/godot`).
+Needs Node 22. Browser games also need Playwright with Chromium (`npm install --no-save playwright && npx playwright install chromium`); for a Playwright install outside the repository, point `PLAYWRIGHT_PATH` at its `playwright` folder (`export PLAYWRIGHT_PATH=/usr/local/lib/node_modules/playwright` before the record command). The Rust ports need `cargo`, the Godot one a Godot 4.4 binary (`REA_GODOT=/path/to/godot`), the Unity one the .NET 10 SDK (`dotnet`; the Unity editor is only needed to play the scene).
 
 ## Engines
 
@@ -121,7 +121,7 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 | Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines), verified |
 | Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy window itself compiles and ran 25 s under Xvfb, never played) |
 | Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird and Blocks, verified: a headless runner passes every case. A playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test; its look has not been checked |
-| Unity (C#) | not started |
+| Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
 | Capacitor (wrap the web build for iOS/Android) | not started; Capacitor wraps a web build, so it builds on the web ports |
 
 A port counts as verified only when `verify` runs it through its runner. Ports that are not verified are labelled as such.

@@ -1,6 +1,6 @@
 ---
 name: rea-games
-description: Reverse-engineer a game's behavior and rebuild it in another engine (web, Godot, Bevy, Unity; there is no reference Unity port yet) with proof it matches. Use when the user wants to clone, port, remake or understand how a game works, or says "rea this game". Records the original's inputs and state, writes a GAME.md spec, builds the port, and checks it frame by frame.
+description: Reverse-engineer a game's behavior and rebuild it in another engine (web, Godot, Bevy, Unity) with proof it matches. Use when the user wants to clone, port, remake or understand how a game works, or says "rea this game". Records the original's inputs and state, writes a GAME.md spec, builds the port, and checks it frame by frame.
 ---
 
 # rea-games
@@ -41,7 +41,7 @@ port, verify, fix, repeat. Never call a port done until `rea-games verify` says 
 7. **Break it on purpose** in at least three ways (change a constant, an offset, an off-by-one) and see `verify` fail
    each time with a trace difference, not a crash. A check that cannot fail proves nothing. Put the numbers in the PR.
 8. **Play it** in the engine: a web page with your own art, then Godot/Bevy/Unity ports that run the same cases.
-   There is no reference Unity port yet, so a Unity port has no example to copy. An engine port counts as verified
+   The reference Unity port is `games/2048/ports/unity`: plain C# rules shared by the scene and a `dotnet` runner. An engine port counts as verified
    only when it runs the cases through a runner; otherwise label it "not verified".
 9. **Register and pack.** List each port under `ports` in `game.json`: `cmd` (the runner, run from `games/<game>`),
    optional `build` (run once before the cases), and `play` for the web page that `node scripts/bundle.mjs` turns

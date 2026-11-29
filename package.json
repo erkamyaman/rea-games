@@ -42,6 +42,13 @@
     "DECISIONS.md",
     "!games/*/ports/rust/target/",
     "!games/*/ports/bevy/target/",
+    "!games/*/ports/unity/Library/",
+    "!games/*/ports/unity/Temp/",
+    "!games/*/ports/unity/Logs/",
+    "!games/*/ports/unity/UserSettings/",
+    "!games/*/ports/unity/Build/",
+    "!games/*/ports/unity/runner/bin/",
+    "!games/*/ports/unity/runner/obj/",
     "!games/*/ports/**/node_modules/"
   ],
   "engines": {
