@@ -68,12 +68,15 @@ Nothing yet.
 
 ## Not modelled, and why that is safe
 
-Nothing is listed here yet; what the recordings leave out is under Not covered.
+- The input manager: it only delivers inputs; the recorder delivers the case's inputs instead, so the snapshot is unchanged.
+- The actuator: it only renders the state and never changes it, so the snapshot is unchanged.
+- The storage: it only persists the best score and the saved game between page loads, so the snapshot is unchanged.
 
 ## Coverage
 
-Nothing has been counted off the traces yet (`record.mjs` has no coverage count); the cases were built to reach the
-states listed under What was recorded.
+19 cases, 24,044 inputs: 6 random games, 6 "corner" games (mostly left and down, like a human), 2 games with random
+restarts, 3 late-game boards full of big tiles, one saved game one merge from the win (covers `won`, `terminated`,
+`keepPlaying`) and one that ends because the board fills (covers `over`).
 
 ## Not covered
 
