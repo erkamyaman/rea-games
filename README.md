@@ -50,11 +50,11 @@ Each is written from a behavior spec (`GAME.md`), draws its own art, and passes 
 | Game | Original | Play | Verified |
 |---|---|---|---|
 | 2048 | [gabrielecirulli/2048](https://github.com/gabrielecirulli/2048), MIT | [play it](https://erkamyaman.github.io/rea-games/play/2048.html) | 19 cases, 24,044 inputs: web, Godot and Rust (Bevy) ports |
-| Dino | Chrome's offline dinosaur ([copy](https://github.com/wayou/t-rex-runner), BSD-3) | [play it](https://erkamyaman.github.io/rea-games/play/dino.html) | 29 cases, 63,000 frames: web, Godot and Rust (Bevy) ports |
-| Canvas Bird | [giotiskl/Canvas-Bird](https://github.com/giotiskl/Canvas-Bird), MIT | [play it](https://erkamyaman.github.io/rea-games/play/canvas-bird.html) | 30 cases, 68,409 frames: web, Godot and Rust (Bevy) ports |
-| Blocks (falling blocks) | [jakesgordon/javascript-tetris](https://github.com/jakesgordon/javascript-tetris), MIT | [play it](https://erkamyaman.github.io/rea-games/play/blocks.html) | 36 cases, 104,208 frames: web, Godot and Rust (Bevy) ports |
-| Bricks (brick breaking) | [jakesgordon/javascript-breakout](https://github.com/jakesgordon/javascript-breakout), MIT | [play it](https://erkamyaman.github.io/rea-games/play/bricks.html) | 37 cases, 209,600 steps: web port |
-| Paddles (two-paddle ball game) | [jakesgordon/javascript-pong](https://github.com/jakesgordon/javascript-pong), MIT | [play it](https://erkamyaman.github.io/rea-games/play/paddles.html) | 19 cases, 198,300 steps: web port |
+| Dino | Chrome's offline dinosaur ([copy](https://github.com/wayou/t-rex-runner), BSD-3) | [play it](https://erkamyaman.github.io/rea-games/play/dino.html) | 29 cases, 63,000 inputs: web, Godot and Rust (Bevy) ports |
+| Canvas Bird | [giotiskl/Canvas-Bird](https://github.com/giotiskl/Canvas-Bird), MIT | [play it](https://erkamyaman.github.io/rea-games/play/canvas-bird.html) | 30 cases, 68,409 inputs: web, Godot and Rust (Bevy) ports |
+| Blocks (falling blocks) | [jakesgordon/javascript-tetris](https://github.com/jakesgordon/javascript-tetris), MIT | [play it](https://erkamyaman.github.io/rea-games/play/blocks.html) | 36 cases, 104,208 inputs: web, Godot and Rust (Bevy) ports |
+| Bricks (brick breaking) | [jakesgordon/javascript-breakout](https://github.com/jakesgordon/javascript-breakout), MIT | [play it](https://erkamyaman.github.io/rea-games/play/bricks.html) | 37 cases, 209,600 inputs: web port |
+| Paddles (two-paddle ball game) | [jakesgordon/javascript-pong](https://github.com/jakesgordon/javascript-pong), MIT | [play it](https://erkamyaman.github.io/rea-games/play/paddles.html) | 19 cases, 198,300 inputs: web port |
 | Mines (mine-finding grid) | [Joeynoh/HTML5-Minesweeper](https://github.com/Joeynoh/HTML5-Minesweeper), MIT | [play it](https://erkamyaman.github.io/rea-games/play/mines.html) | 14 cases, 628 inputs: web port |
 
 ## How it works
@@ -69,26 +69,29 @@ GAME.md  (what the recording shows)  ──> your port, in any engine  ──> r
 2. **Spec.** `GAME.md` states the rules, the order of operations in a frame, the constants, the quirks (including the original's bugs) and what is not modelled.
 3. **Port.** Any program that reads a case on stdin and prints `{trace, tapeUsed}` is a port: JavaScript, Rust, Godot run headless, C#.
 4. **Verify.** Every recorded state must match exactly, and the port must use exactly the recorded random numbers. The first difference is printed with its path.
-The per-case `ok` lines are left out; the summary at the end is:
 
+What `verify all` prints at the end, from the CI run on `main` (Godot 4.4.1, cargo and the .NET SDK installed); the per-case `ok` lines above it are left out:
 
 ```
-summary
-2048 / web           => 19/19 cases identical, 24044 inputs, 24063 recorded states
-2048 / godot         => 19/19 cases identical, 24044 inputs, 24063 recorded states
-2048 / bevy          => 19/19 cases identical, 24044 inputs, 24063 recorded states
-blocks / web         => 36/36 cases identical, 104208 inputs, 104244 recorded states
-blocks / godot       => 36/36 cases identical, 104208 inputs, 104244 recorded states
-blocks / bevy        => 36/36 cases identical, 104208 inputs, 104244 recorded states
-bricks / web         => 37/37 cases identical, 209600 inputs, 209637 recorded states
-canvas-bird / web    => 30/30 cases identical, 68409 inputs, 68439 recorded states
-canvas-bird / godot  => 30/30 cases identical, 68409 inputs, 68439 recorded states
-canvas-bird / bevy   => 30/30 cases identical, 68409 inputs, 68439 recorded states
-dino / web           => 29/29 cases identical, 63000 inputs, 63029 recorded states
-dino / godot         => 29/29 cases identical, 63000 inputs, 63029 recorded states
-dino / bevy          => 29/29 cases identical, 63000 inputs, 63029 recorded states
-mines / web          => 14/14 cases identical, 628 inputs, 642 recorded states
-paddles / web        => 19/19 cases identical, 198300 inputs, 198319 recorded states
+$ node bin/rea-games.mjs verify all
+...
+  summary
+    2048 / web           => 19/19 cases identical, 24044 inputs, 24063 recorded states
+    2048 / godot         => 19/19 cases identical, 24044 inputs, 24063 recorded states
+    2048 / bevy          => 19/19 cases identical, 24044 inputs, 24063 recorded states
+    2048 / unity         => 19/19 cases identical, 24044 inputs, 24063 recorded states
+    blocks / web         => 36/36 cases identical, 104208 inputs, 104244 recorded states
+    blocks / godot       => 36/36 cases identical, 104208 inputs, 104244 recorded states
+    blocks / bevy        => 36/36 cases identical, 104208 inputs, 104244 recorded states
+    bricks / web         => 37/37 cases identical, 209600 inputs, 209637 recorded states
+    canvas-bird / web    => 30/30 cases identical, 68409 inputs, 68439 recorded states
+    canvas-bird / godot  => 30/30 cases identical, 68409 inputs, 68439 recorded states
+    canvas-bird / bevy   => 30/30 cases identical, 68409 inputs, 68439 recorded states
+    dino / web           => 29/29 cases identical, 63000 inputs, 63029 recorded states
+    dino / godot         => 29/29 cases identical, 63000 inputs, 63029 recorded states
+    dino / bevy          => 29/29 cases identical, 63000 inputs, 63029 recorded states
+    mines / web          => 14/14 cases identical, 628 inputs, 642 recorded states
+    paddles / web        => 19/19 cases identical, 198300 inputs, 198319 recorded states
 ```
 
 A check that cannot fail proves nothing, so each port was also broken on purpose (a constant, a collision offset, a timing gate, a spawn-gap factor): `verify` failed each time, for example 5 of 30 Canvas Bird cases pass with the 30 fps gate changed, 3 of 19 for 2048 with the spawn odds changed from 0.9 to 0.8.
@@ -114,7 +117,7 @@ node bin/rea-games.mjs verify my-game --port web
 node bin/rea-games.mjs pack all           # gzip the cases for git
 ```
 
-Needs Node 22. Browser games also need Playwright with Chromium (`npm install --no-save playwright && npx playwright install chromium`); for a Playwright install outside the repository, point `PLAYWRIGHT_PATH` at its `playwright` folder (`export PLAYWRIGHT_PATH=/usr/local/lib/node_modules/playwright` before the record command). The Rust ports need `cargo`, the Godot one a Godot 4.4 binary (`REA_GODOT=/path/to/godot`).
+Needs Node 22. Browser games also need Playwright with Chromium (`npm install --no-save playwright && npx playwright install chromium`); for a Playwright install outside the repository, point `PLAYWRIGHT_PATH` at its `playwright` folder (`export PLAYWRIGHT_PATH=/usr/local/lib/node_modules/playwright` before the record command). The Rust ports need `cargo`, the Godot one a Godot 4.4 binary (`REA_GODOT=/path/to/godot`), the Unity one the .NET 10 SDK (`dotnet`; the Unity editor is only needed to play the scene).
 
 ## Engines
 
@@ -123,7 +126,7 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 | Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines), verified |
 | Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy window itself compiles and ran 25 s under Xvfb, never played) |
 | Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird and Blocks, verified: a headless runner passes every case. A playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test; its look has not been checked |
-| Unity (C#) | not started |
+| Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
 | Capacitor (wrap the web build for iOS/Android) | not started; Capacitor wraps a web build, so it builds on the web ports |
 
 A port counts as verified only when `verify` runs it through its runner. Ports that are not verified are labelled as such.
