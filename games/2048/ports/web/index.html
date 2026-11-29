@@ -81,7 +81,8 @@ function draw() {
   }
 }
 const key = { ArrowUp:0, w:0, ArrowRight:1, d:1, ArrowDown:2, s:2, ArrowLeft:3, a:3 };
-addEventListener("keydown", (e) => { if (e.key in key) { e.preventDefault(); game.move(key[e.key]); draw(); } });
+// Ctrl, Cmd and Alt shortcuts (select all, bookmark, save) belong to the browser, not the board
+addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key in key) { e.preventDefault(); game.move(key[e.key]); draw(); } });
 let t0 = null;
 const board = document.getElementById("board");
 board.addEventListener("touchstart", (e) => { t0 = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });

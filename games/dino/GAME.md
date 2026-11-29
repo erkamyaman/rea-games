@@ -1,13 +1,16 @@
 # Chrome Dino: behavior spec
 
-Written from the original (`originals/dino/index.js`, BSD-3, the vendored copy of the t-rex runner, run
-unmodified) and from what it did when recorded. The port in `ports/web/dino.mjs` is built from this file.
+Original: the t-rex runner, a copy of Chrome's offline dinosaur game
+([wayou/t-rex-runner](https://github.com/wayou/t-rex-runner), BSD-3), vendored unmodified in `originals/dino`
+(`index.js`) and run unmodified.
+
+Written from the original and from what it did when recorded. The port in `ports/web/dino.mjs` is built from this file.
 Every claim about numbers was checked by replaying 29 recorded cases (63,000 frames) through the port.
 
 Files: `driver.mjs` (runs the original), `record.mjs` (players + coverage), `cases/*.json` (recordings),
 `ports/web/dino.mjs` (rules), `run.mjs` (verify runner), `index.html` (playable, own art).
 
-## 1. How the original is run (the harness)
+## What was recorded
 
 The page is opened in Playwright Chromium (`file://` URL, 800x400 viewport so the canvas is 600 px wide;
 the driver throws if it is not). Nothing in the page is edited. Before any page script runs, `driver.mjs` replaces:
@@ -16,21 +19,41 @@ the driver throws if it is not). Nothing in the page is edited. Before any page 
 |---|---|---|
 | `performance.now`, `Date.now` | a fake clock that starts at **1000** ms (`clock0`) and moves only in `step()` | the game takes `deltaTime = now - this.time` |
 | `requestAnimationFrame`, `cancelAnimationFrame` | a queue with ids; a frame runs the callbacks that were pending when it began; a cancel also stops a callback of the running frame that has not run yet | the page only moves when `step()` is called |
-| `Math.random` | two seeded streams, see below | gameplay randomness has to be on a tape |
+| `Math.random` | two seeded streams, see Randomness (the tape order) | gameplay randomness has to be on a tape |
 | `AudioContext` | a stub whose `decodeAudioData` does nothing | `soundFx` stays empty, `playSound` does nothing, nothing throws |
-| CSS animations | `animation: none !important` (added after load) | see "intro" |
+| CSS animations | `animation: none !important` (added after load) | see "The intro (CSS animation)" below |
 
-**One frame** (`step({dt, jump, duck, jumpUp, duckUp, enter, animEnd})`), in this order:
+### The intro (CSS animation)
 
-1. the clock moves: `now = now + dt` (a floating-point add, the port does the same add)
-2. key events, in this order: keydown Space (`jump`), keydown Down (`duck`), keyup Space (`jumpUp`), keyup Down (`duckUp`), keyup Enter (`enter`)
-3. the `webkitAnimationEnd` event of the container (`animEnd`)
-4. the pending rAF callbacks run (all see the same `performance.now()`), then the state is read
+`Runner.playIntro` sets `style.webkitAnimation = 'intro .4s ease-out 1 both'` and waits for
+`webkitAnimationEnd` to call `startGame`. Real CSS time would make the recording depend on the machine, so the
+animation is switched off and the driver dispatches the end event itself: **at the start of the first frame whose
+clock is at least 400 fake ms after the end of the frame in which `playingIntro` became true**. The frame is recorded
+as `animEnd: true` in `inputs`; the port only reads that flag. 400 ms is the duration written in the original. (A real
+browser also needs a frame to start the animation; this is not modelled, it is a choice of the harness and the same for
+every case.)
 
-A `jump` event is a keydown, so a held key with the OS auto-repeat is a `jump` every few frames.
-Keys are sent as `KeyboardEvent` with `keyCode` 32 / 40 / 13. Mouse, touch, focus and blur events are not sent.
+## State that is compared
 
-### Two random tapes
+Every frame (and the initial state) the trace holds, read from `Runner.instance_`:
+`playing, crashed, activated, playingIntro, paused, currentSpeed, distanceRan, score` (=`distanceMeter.getActualDistance(ceil(distanceRan))`),
+`highestScore, runningTime, playCount, time` (`Runner.time`), `running` (`!!raqId`),
+`tRex {xPos, yPos, jumping, ducking, speedDrop, jumpVelocity, jumpCount, status, reachedMinHeight}`,
+`obstacleHistory`, and for every obstacle `{type, xPos, yPos, size, width, gap, speedOffset, followed}`.
+`rafPending` is the length of the fake rAF queue (harness state, but a plain consequence of the original, see "update chains").
+The comparison is exact (`===` on every number, `lib/compare.mjs`); nothing is rounded or given a tolerance.
+
+## Constants
+
+`Runner.config`: SPEED 6, ACCELERATION 0.001, MAX_SPEED 13, CLEAR_TIME 3000, GAMEOVER_CLEAR_TIME 750,
+GAP_COEFFICIENT 0.6, MAX_OBSTACLE_DUPLICATION 2, BOTTOM_PAD 10. FPS 60, `msPerFrame = 1000/60`.
+Canvas 600 x 150. `Trex.config`: GRAVITY 0.6, HEIGHT 47, WIDTH 44, INIITAL_JUMP_VELOCITY -10, DROP_VELOCITY -5,
+MIN_JUMP_HEIGHT 30, MAX_JUMP_HEIGHT 30, SPEED_DROP_COEFFICIENT 3, START_X_POS 50, INTRO_DURATION 1500.
+Ground y of the dino: `150 - 47 - 10 = 93`. `minJumpHeight = 93 - 30 = 63`.
+Animation ms per frame (only used by the jump physics through the status): WAITING 1000/3, RUNNING 1000/12,
+CRASHED 1000/60, JUMPING 1000/60, DUCKING 1000/8.
+
+## Randomness (the tape order)
 
 `Math.random` looks at `new Error().stack`. A call whose stack contains the text `Obstacle` is
 **gameplay** (drawn from `mulberry32(seed)` and pushed on `tape`); any other call is **visual**
@@ -49,39 +72,21 @@ Keys are sent as `KeyboardEvent` with `keyCode` 32 / 40 / 13. Mouse, touch, focu
 | visual | `HorizonLine.getRandomType` (flat or bumpy ground) | 34 |
 | visual | `Trex.setBlinkDelay` | 1 |
 
-123 numbers on the tape = 45 + 34 + 34 + 5 + 5. The proof that the visual stream does not matter is in section 9.
+123 numbers on the tape = 45 + 34 + 34 + 5 + 5. The proof that the visual stream does not matter is under Not modelled, and why that is safe.
 
-### The intro (CSS animation)
+## Order of operations in one step
 
-`Runner.playIntro` sets `style.webkitAnimation = 'intro .4s ease-out 1 both'` and waits for
-`webkitAnimationEnd` to call `startGame`. Real CSS time would make the recording depend on the machine, so the
-animation is switched off and the driver dispatches the end event itself: **at the start of the first frame whose
-clock is at least 400 fake ms after the end of the frame in which `playingIntro` became true**. The frame is recorded
-as `animEnd: true` in `inputs`; the port only reads that flag. 400 ms is the duration written in the original. (A real
-browser also needs a frame to start the animation; this is not modelled, it is a choice of the harness and the same for
-every case.)
+**One frame** (`step({dt, jump, duck, jumpUp, duckUp, enter, animEnd})`), in this order:
 
-## 2. State that is compared
+1. the clock moves: `now = now + dt` (a floating-point add, the port does the same add)
+2. key events, in this order: keydown Space (`jump`), keydown Down (`duck`), keyup Space (`jumpUp`), keyup Down (`duckUp`), keyup Enter (`enter`)
+3. the `webkitAnimationEnd` event of the container (`animEnd`)
+4. the pending rAF callbacks run (all see the same `performance.now()`), then the state is read
 
-Every frame (and the initial state) the trace holds, read from `Runner.instance_`:
-`playing, crashed, activated, playingIntro, paused, currentSpeed, distanceRan, score` (=`distanceMeter.getActualDistance(ceil(distanceRan))`),
-`highestScore, runningTime, playCount, time` (`Runner.time`), `running` (`!!raqId`),
-`tRex {xPos, yPos, jumping, ducking, speedDrop, jumpVelocity, jumpCount, status, reachedMinHeight}`,
-`obstacleHistory`, and for every obstacle `{type, xPos, yPos, size, width, gap, speedOffset, followed}`.
-`rafPending` is the length of the fake rAF queue (harness state, but a plain consequence of the original, see "update chains").
-The comparison is exact (`===` on every number, `lib/compare.mjs`); nothing is rounded or given a tolerance.
+A `jump` event is a keydown, so a held key with the OS auto-repeat is a `jump` every few frames.
+Keys are sent as `KeyboardEvent` with `keyCode` 32 / 40 / 13. Mouse, touch, focus and blur events are not sent.
 
-## 3. Constants
-
-`Runner.config`: SPEED 6, ACCELERATION 0.001, MAX_SPEED 13, CLEAR_TIME 3000, GAMEOVER_CLEAR_TIME 750,
-GAP_COEFFICIENT 0.6, MAX_OBSTACLE_DUPLICATION 2, BOTTOM_PAD 10. FPS 60, `msPerFrame = 1000/60`.
-Canvas 600 x 150. `Trex.config`: GRAVITY 0.6, HEIGHT 47, WIDTH 44, INIITAL_JUMP_VELOCITY -10, DROP_VELOCITY -5,
-MIN_JUMP_HEIGHT 30, MAX_JUMP_HEIGHT 30, SPEED_DROP_COEFFICIENT 3, START_X_POS 50, INTRO_DURATION 1500.
-Ground y of the dino: `150 - 47 - 10 = 93`. `minJumpHeight = 93 - 30 = 63`.
-Animation ms per frame (only used by the jump physics through the status): WAITING 1000/3, RUNNING 1000/12,
-CRASHED 1000/60, JUMPING 1000/60, DUCKING 1000/8.
-
-## 4. Time and the update chains (the part that is easy to get wrong)
+### Time and the update chains (the part that is easy to get wrong)
 
 `Runner.update()` is what a rAF callback calls:
 `deltaTime = now - (this.time || now); this.time = now;` and at the end, when playing or (waiting and fewer than 3 blinks),
@@ -108,11 +113,11 @@ recorded `time`, `runningTime` and `distanceRan` carry those errors; the port re
 performs the same operations in the same order. (If the recording is replayed with another start clock, the numbers
 change in the last digits; `clock0` is part of each case.)
 
-## 5. Order of one `update()` (playing)
+### Order of one `update()` (playing)
 
 1. `if (tRex.jumping) tRex.updateJump(deltaTime)`
 2. `runningTime += deltaTime; hasObstacles = runningTime > 3000`
-3. `if (tRex.jumpCount == 1 && !playingIntro) playIntro()` (see 7)
+3. `if (tRex.jumpCount == 1 && !playingIntro) playIntro()` (see Intro)
 4. horizon: if `playingIntro`: `update(0, speed, hasObstacles)`. Otherwise `deltaTime = activated ? deltaTime : 0` and `update(deltaTime, ...)`.
    `Horizon.update` moves obstacles and spawns new ones only when `hasObstacles`.
 5. `collision = hasObstacles && checkForCollision(obstacles[0], tRex)`
@@ -124,11 +129,11 @@ Note that in step 4 the intro frames pass `0` to the horizon but step 6 still us
 grows during the intro while the world stands still. Before the first landing `activated` is false, so `deltaTime`
 becomes 0 for the horizon **and** for the distance: the first jump does not count.
 
-## 6. The dino
+### The dino
 
-* **Keys.** Jump key down: if not crashed and not playing, `playing = true` and a direct `update()` (see 4); then, if neither jumping nor ducking, `startJump`.
+* **Keys.** Jump key down: if not crashed and not playing, `playing = true` and a direct `update()` (see Time and the update chains); then, if neither jumping nor ducking, `startJump`.
   Duck key down: only when playing and not crashed; while jumping it is a **speed drop** (`speedDrop = true`, `jumpVelocity = 1`), otherwise `setDuck(true)`.
-  Jump key up: if `raqId` is set, `endJump()`; else if crashed, restart when enough time has passed (see 8). Duck key up: `speedDrop = false; setDuck(false)`.
+  Jump key up: if `raqId` is set, `endJump()`; else if crashed, restart when enough time has passed (see Game over and restart). Duck key up: `speedDrop = false; setDuck(false)`.
   Enter key up: restarts when crashed, otherwise nothing.
 * **startJump(speed):** `update(0, JUMPING)`, `jumpVelocity = -10 - speed/10`, `jumping = true`, `reachedMinHeight = false`, `speedDrop = false`.
 * **updateJump(dt):** `framesElapsed = dt / animMsPerFrame[status]`. `yPos += round(jumpVelocity * framesElapsed)` (times 3 while speed-dropping),
@@ -143,15 +148,15 @@ becomes 0 for the horizon **and** for the distance: the first jump does not coun
   Because `update` runs before `speedDrop` is cleared, **landing from a speed drop leaves the dino ducking**.
 * The dino's `xPos` starts at 0 and is not reset by a restart.
 
-## 7. Intro
+### Intro
 
-The first jump does nothing to the world (`deltaTime` 0 for the horizon, see 5). When it lands, `jumpCount == 1` and
+The first jump does nothing to the world (`deltaTime` 0 for the horizon, see Order of one `update()`). When it lands, `jumpCount == 1` and
 `playIntro()` sets `playingIntro`, `activated`, `playing`. For the next 400 fake ms the dino slides right by
 `round(0.0333 * dt)` per `Trex.update` call (about 1 px per frame, so it ends near x=24, not 50) and `runningTime`
 keeps counting. On the end event `startGame()` sets `runningTime = 0`, `playingIntro = false`, `playCount++`.
 `runningTime` has to pass 3000 before any obstacle exists, so the first obstacle appears 3 s after the intro ended.
 
-## 8. Game over and restart
+### Game over and restart
 
 `gameOver()`: `stop()` (`playing = false`, `paused = true`, cancel `raqId`, `raqId = 0`), `crashed = true`, `tRex.update(100, CRASHED)`,
 `highestScore = ceil(distanceRan)` if `distanceRan` is higher, `time = now`.
@@ -162,7 +167,7 @@ Restart is reached by Enter key up at any time after the crash, or by jump key u
 Recordings press the jump key up every frame from 38 frames on (`restart: "mash"`) to hit this boundary.
 After the first restart `paused` stays true (only `play()` clears it) and `activated` stays true, so there is no second intro.
 
-## 9. Obstacles
+### Obstacles
 
 Created by `Horizon.addNewObstacle` (called when there is none, or when the last one is visible, has no follower yet and
 `xPos + width + gap < 600`). Draw order of random numbers: type, then in the `Obstacle` constructor size, then (pterodactyl)
@@ -183,7 +188,7 @@ height, then (pterodactyl) the `speedOffset` sign, then the gap.
   small `(0,7,5,27) (4,0,6,34) (10,4,7,14)`, large `(0,12,7,38) (8,0,7,49) (13,10,10,38)`,
   pterodactyl `(15,15,16,5) (18,21,24,6) (2,14,4,3) (6,10,4,7) (10,8,6,9)`.
 
-## 10. Collision
+### Collision
 
 Only `obstacles[0]` is tested, and only when `hasObstacles`. Outer boxes: dino `(xPos+1, yPos+1, 42, 45)`, obstacle
 `(xPos+1, yPos+1, typeWidth*size-2, typeHeight-2)`. If they overlap (strict axis-aligned test), every dino box against every
@@ -193,7 +198,26 @@ The outer box does not widen when ducking. Consequences seen in the recording: a
 only by ducking, a low one (y 100) only by jumping, a high one (y 50) passes over a running dino and can be hit by a jump that is
 too late (crashed into in the recording).
 
-## 11. Not modelled, and why that is safe
+## Quirks
+
+Oddities of the original that the port keeps. Each is described in full in the subsection named in parentheses.
+
+* The first keydown starts a second update chain: from then on two `update()` calls run per frame, so `currentSpeed`
+  rises by 0.002 per frame and `rafPending` is 2 while playing (Time and the update chains).
+* `stop()` cancels only `raqId`; the other chain's callback runs once in the next frame and sets `time`, so the 750 ms
+  restart check is "750 ms since the frame after the crash" (Time and the update chains, Game over and restart).
+* Before the first landing `activated` is false, so the first jump does not count; during the intro the horizon gets
+  `0` but the distance still grows (Order of one `update()`).
+* Landing from a speed drop leaves the dino ducking; a crashed, ducking dino gets `xPos++`; the dino's `xPos` starts at
+  0 and is not reset by a restart (The dino).
+* The intro slides the dino about 1 px per frame for 400 fake ms, so it ends near x=24, not 50 (Intro).
+* A restart keeps `obstacleHistory`; after the first restart `paused` and `activated` stay true, so there is no second
+  intro (Game over and restart).
+* New obstacles start at `x = 600 + typeWidth` (not times size), and a pixel is lost to `floor` every frame
+  (Obstacles).
+* The outer collision box does not widen when ducking (Collision).
+
+## Not modelled, and why that is safe
 
 | Left out | Why it cannot change the trace |
 |---|---|
@@ -213,7 +237,7 @@ too late (crashed into in the recording).
 with two other visual seeds (1 and 987654321; the recording used `seed * 7919 + 13`). The gameplay seed is unchanged, so the tape
 is the same. Result: all 29 cases (63,000 frames each time), run with both visual seeds, gave a trace and a tape identical to the recording (exact comparison). The same replay also shows the recording is repeatable: a fresh browser per run, same inputs, same numbers.
 
-## 12. What the cases cover
+## Coverage
 
 Counted from the written cases (`coverage()` in `record.mjs`; obstacle counts are obstacles created, crash counts are frames where `crashed` turned true):
 
@@ -236,7 +260,7 @@ noise before the first key, six good players with different frame times (steady 
 player who starts with Down, four that are right about cacti and wrong about pterodactyls, three random-key fuzzers.
 Restart by Enter, by Space (down+up) and by pressing the jump key up every frame from 38 frames after the crash.
 
-## 13. Not matched / not covered (honest list)
+## Not covered
 
 * Every number matches bit for bit, with exact comparison. Nothing is loosened.
 * Not covered by any recording: a crash into a pterodactyl while speed-dropping, any `paused`/focus/blur path, touch/mouse input,

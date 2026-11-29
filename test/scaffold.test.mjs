@@ -50,3 +50,23 @@ test("writes a game.json whose name and web port point at files that exist", () 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the play page has the shared nav and head tags of the shipped pages (issue #155)", () => {
+  const root = makeRoot();
+  try {
+    const dir = scaffold(root, "demo");
+    const html = fs.readFileSync(path.join(dir, "ports/web/index.html"), "utf8");
+    const navs = [...html.matchAll(/<nav class="site"[^>]*>([\s\S]*?)<\/nav>/g)];
+    assert.equal(navs.length, 1);
+    const links = [...navs[0][1].matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+    assert.deepEqual(links, [["../index.html", "&larr; All games"], ["https://github.com/erkamyaman/rea-games", "rea-games on GitHub"]]);
+    assert.match(html, /nav\.site a:focus-visible \{ ?outline: ?2px solid/);
+    assert.match(html, /<title>demo · rea-games<\/title>/);
+    assert.match(html, /<meta name="description" content="[^"]+"/);
+    assert.match(html, /<meta property="og:title" content="demo · rea-games"/);
+    assert.match(html, /<meta property="og:description" content="[^"]+"/);
+    assert.match(html, /<meta property="og:image" content="https:\/\/erkamyaman\.github\.io\/rea-games\/assets\/social-preview\.png"/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

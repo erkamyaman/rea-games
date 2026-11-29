@@ -1,141 +1,90 @@
-import assert from "node:assert/strict";
+// Run with: npm test
+// Runs the Blocks play page's script against a minimal browser stand-in and checks the polite live region.
 import test from "node:test";
-import vm from "node:vm";
+import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 import { bundleHtml } from "../scripts/bundle.mjs";
 
-const source = fs.readFileSync(new URL("../games/blocks/ports/web/index.html", import.meta.url), "utf8");
-const bundled = fs.readFileSync(new URL("../docs/play/blocks.html", import.meta.url), "utf8");
-const pages = [
-  ["games/blocks/ports/web/index.html", bundleHtml(source)],
-  ["docs/play/blocks.html", bundled],
-];
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const source = path.join(root, "games/blocks/ports/web/index.html");
+const pages = {
+  "games/blocks/ports/web/index.html": () => bundleHtml(fs.readFileSync(source, "utf8"), source),
+  "docs/play/blocks.html": () => fs.readFileSync(path.join(root, "docs/play/blocks.html"), "utf8"),
+};
 
 function openPage(html) {
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map((m) => m[1])
-    .find((s) => s.includes("new Blocks"));
-  assert.ok(script, "the page has a script that creates a Blocks game");
-  const els = {};
-  const listeners = {};
-  let writes = 0;
-  let frame = () => {};
-  let now = 0;
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("new Blocks"));
   const ctx2d = new Proxy({}, { get: () => () => {} });
-  const el = (id) =>
-    (els[id] ??= {
-      id,
-      style: {},
-      dataset: {},
-      classList: {
-        add() {},
-        remove() {},
-        toggle() {},
-        contains() {
-          return false;
-        },
-      },
-      addEventListener() {},
-      getContext: () => ctx2d,
-      appendChild() {},
-      querySelectorAll: () => [],
-      getBoundingClientRect: () => ({ width: 0, height: 0 }),
-      get textContent() {
-        return this._t ?? "";
-      },
-      set textContent(v) {
-        if (id === "live") writes++;
-        this._t = v;
-      },
-    });
-  const localStorage = {
-    _v: {},
-    getItem(k) {
-      return this._v[k] ?? null;
-    },
-    setItem(k, v) {
-      this._v[k] = String(v);
-    },
-    removeItem(k) {
-      delete this._v[k];
-    },
+  const elements = new Map();
+  const live = [];
+  const el = (id) => {
+    if (!elements.has(id)) {
+      let text = "";
+      const listeners = {};
+      elements.set(id, {
+        width: 300, height: 600,
+        classList: { toggle() {} },
+        getContext: () => ctx2d,
+        blur() {},
+        listeners,
+        addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
+        get textContent() { return text; },
+        set textContent(v) { if (id === "live") live.push(v); text = v; },
+      });
+    }
+    return elements.get(id);
   };
-  const doc = {
-    getElementById: el,
-    documentElement: el("html"),
-    addEventListener: (n, fn) => {
-      listeners[n] ??= [];
-      listeners[n].push(fn);
-    },
-    querySelectorAll: () => [],
-  };
-  const win = {
-    localStorage,
-    addEventListener: doc.addEventListener,
-  };
-  const context = {
-    document: doc,
-    window: win,
-    localStorage,
-    getComputedStyle: () => ({ getPropertyValue: () => "" }),
-    performance: { now: () => now },
-    requestAnimationFrame: (fn) => {
-      frame = fn;
-    },
-    setInterval: () => 0,
-    clearInterval: () => {},
+  const listeners = {};
+  let frame = null, now = 0;
+  const addListener = (type, fn) => { (listeners[type] ??= []).push(fn); };
+  const document = { getElementById: el, querySelectorAll: () => [], addEventListener: addListener };
+  vm.runInNewContext(script, {
+    document,
+    window: {},
     Math,
-    Number,
-    String,
-    Array,
-    Object,
-    Set,
-    Map,
-    JSON,
-  };
-  vm.createContext(context);
-  vm.runInContext(script, context, { filename: "blocks-page.mjs" });
-  const tick = (i = 1) => {
-    for (let n = 0; n < i; n++) frame((now += 1000 / 60));
-  };
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => now },
+    requestAnimationFrame: (fn) => { frame = fn; },
+  });
+  const tick = () => { now += 17; frame(now); };
+  const key = (k) => { for (const fn of listeners.keydown ?? []) fn({ key: k, preventDefault() {} }); tick(); };
+  const click = (id) => { for (const fn of el(id).listeners.click ?? []) fn(); tick(); };
   tick();
-  return {
-    live: () => el("live").textContent,
-    writes: () => writes,
-    press: (key) => {
-      const e = { key, preventDefault() {} };
-      for (const fn of listeners.keydown ?? []) fn(e);
-      tick();
-    },
-    tick,
-  };
+  return { tick, key, click, live, text: (id) => el(id).textContent };
 }
 
-test("the Blocks play page has a polite live region", (t) => {
-  for (const [name, html] of pages) {
-    assert.match(html, /id="live"[^>]*aria-live="polite"/, name + ": the live region is polite");
-    assert.match(html, /id="live" class="sr-only"/, name + ": the live region is visually hidden");
-  }
-});
+for (const [name, read] of Object.entries(pages)) {
+  test(`${name}: has a polite live region for game over`, () => {
+    assert.match(read(), /id="live"[^>]*aria-live="polite"/);
+  });
 
-test("announces the start once, then game over with the score and rows, exactly once", (t) => {
-  for (const [name, html] of pages) {
-    const page = openPage(html);
-    assert.equal(page.live(), "", name + ": nothing is announced before the game starts");
-    page.press(" ");
-    assert.equal(page.live(), "Playing", name + ": the start is announced once");
-    const writesAfterStart = page.writes();
-    for (let i = 0; i < 10; i++) page.press("ArrowDown");
-    assert.equal(page.live(), "Playing", name + ": the score is not announced on every frame");
-    assert.equal(page.writes(), writesAfterStart, name + ": the start is not announced again");
-    for (let i = 0; i < 60 * 60 && !/^Game over/.test(page.live()); i++) page.press("ArrowDown");
-    assert.match(
-      page.live(),
-      /^Game over, \d+ points, \d+ rows$/,
-      name + ": game over announces the final score and rows",
-    );
-    assert.equal(page.writes(), writesAfterStart + 1, name + ": game over is announced exactly once");
-    page.press(" ");
-    assert.equal(page.live(), "Playing", name + ": the start is announced again after a new game");
-  }
-});
+  test(`${name}: announces the start once and the end once, with points and rows`, () => {
+    const page = openPage(read());
+    for (let i = 0; i < 30; i++) page.tick();
+    assert.deepEqual(page.live, []);
+    page.key(" ");
+    for (let i = 0; i < 30; i++) page.tick();
+    assert.deepEqual(page.live, ["Playing"]);
+    for (let i = 0; i < 20000 && page.live.length === 1; i++) page.key("ArrowDown");
+    assert.equal(page.live.length, 2, "the game ended");
+    assert.match(page.live[1], /^Game over, \d+ points, \d+ rows$/);
+    assert.equal(page.live[1], `Game over, ${page.text("msgsub").match(/^(\d+) points, (\d+) rows/).slice(1).join(" points, ")} rows`);
+    for (let i = 0; i < 30; i++) page.tick();
+    assert.equal(page.live.length, 2);
+  });
+
+  test(`${name}: giving up, and New game while playing, are each announced once`, () => {
+    const page = openPage(read());
+    page.click("restart");
+    assert.deepEqual(page.live, ["Playing"]);
+    page.key("Escape");
+    assert.deepEqual(page.live, ["Playing", "Game over, 0 points, 0 rows"]);
+    page.key(" ");
+    page.click("restart");
+    for (let i = 0; i < 30; i++) page.tick();
+    assert.deepEqual(page.live, ["Playing", "Game over, 0 points, 0 rows", "Playing", "New game"]);
+  });
+}

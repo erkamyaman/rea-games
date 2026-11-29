@@ -26,7 +26,8 @@ not need a Rust or Node expertise to run `verify`.
 
 **Web first, then engines.** A browser port is playable from a link, which is what people share, and it is the cheapest to
 verify. Rust (Bevy-ready logic) now ships for 2048, Dino, Canvas Bird and Blocks as proof that the protocol is engine-neutral, and Godot ports are verified for the same four games. Unity ports are
-welcome but count as verified only when a headless runner passes the cases.
+welcome but count as verified only when a headless runner passes the cases; 2048's does, through a `dotnet` console
+project that compiles the scene's own rules file.
 
 **Three small open-source games first.** 2048 (MIT), the Chrome Dino (BSD-3-Clause) and Canvas Bird (MIT) have source we
 may run and redistribute, are small enough to verify completely, and cover pure logic, physics with timing, and

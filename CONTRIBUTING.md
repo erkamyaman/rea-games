@@ -50,7 +50,7 @@ A port that needs a build step (`games/2048/game.json`, `bevy`):
 
 ## Add an engine port
 
-A port is any program that reads a case on stdin and prints `{trace, tapeUsed}` (see `games/2048/ports/godot/runner.gd` and `games/2048/ports/bevy/runner/src/main.rs`). Add it to the game's `game.json`. It counts as verified only when `verify` passes it.
+A port is any program that reads a case on stdin and prints `{trace, tapeUsed}` (see `games/2048/ports/godot/runner.gd`, `games/2048/ports/bevy/runner/src/main.rs` and `games/2048/ports/unity/runner/Program.cs`). Add it to the game's `game.json`. It counts as verified only when `verify` passes it.
 Write the port from the game's `GAME.md`; the format is documented in [`docs/game-md.md`](docs/game-md.md).
 
 ## Rules

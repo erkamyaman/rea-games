@@ -39,6 +39,24 @@
       "cmd": [
         "ports/bevy/target/release/game2048-runner"
       ]
+    },
+    "unity": {
+      "build": [
+        "dotnet",
+        "build",
+        "ports/unity/runner/Runner.csproj",
+        "-c",
+        "Release",
+        "--nologo",
+        "-v",
+        "q",
+        "-tl:off",
+        "-clp:NoSummary"
+      ],
+      "cmd": [
+        "dotnet",
+        "ports/unity/runner/bin/Release/net10.0/game2048-runner.dll"
+      ]
     }
   }
 }
