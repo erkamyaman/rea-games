@@ -124,3 +124,34 @@ test("node games/dino/record.mjs --visual exits 1 with a clear message when no c
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("record removes stale packed .json.gz copies after a successful run so loadCases does not double-count", async () => {
+  const root = tempRoot();
+  try {
+    const cd = path.join(root, "cases");
+    fs.mkdirSync(cd, { recursive: true });
+    fs.writeFileSync(path.join(cd, "a.json.gz"), zlib.gzipSync(JSON.stringify(makeCase("a", 1))));
+    fs.writeFileSync(path.join(cd, "old.json.gz"), zlib.gzipSync(JSON.stringify(makeCase("old", 9))));
+
+    await assert.rejects(
+      () => dinoRecord.record({
+        dir: root,
+        specs: [{ name: "a" }],
+        run: async () => { throw new Error("boom"); },
+      }),
+      /boom/,
+    );
+    assert.deepEqual(fs.readdirSync(cd).sort(), ["a.json.gz", "old.json.gz"]);
+
+    const res = await dinoRecord.record({
+      dir: root,
+      specs: [{ name: "a" }, { name: "b" }],
+      run: async (spec) => makeCase(spec.name, spec.name === "a" ? 1 : 2),
+    });
+    assert.deepEqual(res, { cases: 2, inputs: 2 });
+    assert.deepEqual(fs.readdirSync(cd).sort(), ["a.json", "b.json"]);
+    assert.equal(dinoRecord.loadCases(root).length, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

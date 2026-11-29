@@ -253,18 +253,18 @@ export function buildSpecs() {
   return S;
 }
 
-export async function record() {
-  const outDir = path.join(here, "cases");
+export async function record({ dir = here, specs = buildSpecs(), run = runCase } = {}) {
+  const outDir = path.join(dir, "cases");
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (f.endsWith(".json")) fs.rmSync(path.join(outDir, f));
   let frames = 0;
-  const specs = buildSpecs();
   for (const spec of specs) {
-    const c = await runCase(spec);
+    const c = await run(spec);
     delete c._o;
     fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify(c));
     frames += c.inputs.length;
   }
+  for (const f of fs.readdirSync(outDir)) if (f.endsWith(".json.gz")) fs.rmSync(path.join(outDir, f)); // packed copies would go stale
   return { cases: specs.length, inputs: frames };
 }
 
