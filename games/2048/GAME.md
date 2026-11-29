@@ -9,10 +9,6 @@ were written from this page, not by translating those files.
 `record.mjs` runs the original `GameManager` unmodified inside a Node `vm`. Only the browser parts are replaced:
 the input manager, the actuator, the storage, and `Math.random`, whose every value is saved in the case as `tape`.
 
-19 cases, 24,044 inputs: 6 random games, 6 "corner" games (mostly left and down, like a human), 2 games with random
-restarts, 3 late-game boards full of big tiles, one saved game one merge from the win (covers `won`, `terminated`,
-`keepPlaying`) and one that ends because the board fills (covers `over`).
-
 ## State that is compared
 
 After each input the case stores a snapshot: the 4x4 grid (`grid[x][y]`, 0 = empty, x is the column), `score`, `over`,
@@ -52,19 +48,11 @@ One step is one input: a move, `restart` or `keepPlaying`.
 ## Quirks
 
 - The original replaces its own `keepPlaying` method with a boolean on first use (`this.keepPlaying = true`). It works
-because the handler was already bound, and the port keeps the same behavior with a plain flag.
+    because the handler was already bound, and the port keeps the same behavior with a plain flag.
 - `terminated` is not part of what the actuator receives after `keepPlaying`, because that path never calls it. The
-recording reads it from the manager instead, which is what the page shows.
+  recording reads it from the manager instead, which is what the page shows.
 - A fixture bug found while recording: a saved game whose tile `position` fields disagree with their place in the grid
-makes the original misbehave (it moves tiles by their own coordinates). Fixtures set `position` to the cell.
-
-## Not modelled, and why that is safe
-
-Nothing yet.
-
-## Coverage
-
-Nothing yet.
+  makes the original misbehave (it moves tiles by their own coordinates). Fixtures set `position` to the cell.
 
 ## Not modelled, and why that is safe
 
