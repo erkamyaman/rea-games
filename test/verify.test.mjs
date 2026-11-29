@@ -237,6 +237,34 @@ test("a missing port command is named once, not once per case", () => {
   }
 });
 
+test("a port without a usable cmd names the game.json, the port and the missing cmd, once (issue #206)", () => {
+  const root = makeRoot({ a: { web: {}, typo: {}, empty: {}, string: {}, last: {} } });
+  const gameJson = path.join(root, "games", "a", "game.json");
+  const meta = JSON.parse(fs.readFileSync(gameJson, "utf8"));
+  meta.ports.web = { play: "ports/web/index.html" };
+  meta.ports.typo = { command: ["node", "port.mjs"] };
+  meta.ports.empty = { cmd: [] };
+  meta.ports.string = { cmd: "node port.mjs" };
+  fs.writeFileSync(gameJson, JSON.stringify(meta));
+  fs.copyFileSync(path.join(root, "games", "a", "cases", "one.json"), path.join(root, "games", "a", "cases", "two.json"));
+  try {
+    const lines = [];
+    const results = verifyGames(root, ["a"], null, (l) => lines.push(l));
+    const why = 'has no "cmd" (the command verify runs, a non-empty array such as ["node", "ports/web/run.mjs"])';
+    assert.deepEqual(results.map((r) => [r.port, r.error, r.failures.length]), [
+      ["web", `the web port in games/a/game.json ${why}`, 0],
+      ["typo", `the typo port in games/a/game.json ${why}`, 0],
+      ["empty", `the empty port in games/a/game.json ${why}`, 0],
+      ["string", `the string port in games/a/game.json ${why}`, 0],
+      ["last", undefined, 0],
+    ]);
+    assert.equal(lines.filter((l) => l.includes("the web port in games/a/game.json")).length, 1, lines.join("\n"));
+    assert.deepEqual([results.at(-1).passed, results.at(-1).cases], [2, 2]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing Godot names the binary and points to REA_GODOT", () => {
   const root = makeRoot({ a: { godot: { cmd: ["godot", "--headless"] } } });
   const saved = process.env.REA_GODOT;
