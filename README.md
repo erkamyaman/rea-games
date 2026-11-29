@@ -61,7 +61,7 @@ Each is written from a behavior spec (`GAME.md`), draws its own art, and passes 
 
 ```
 original game ──(fake clock, seeded random numbers)──> cases/*.json   inputs + every random number + state after each step
-                                                       │
+                                                                          │
 GAME.md  (what the recording shows)  ──> your port, in any engine  ──> rea-games verify  ──> identical, or the first difference
 ```
 
@@ -76,22 +76,22 @@ What `verify all` prints at the end, from the CI run on `main` (Godot 4.4.1, car
 $ node bin/rea-games.mjs verify all
 ...
 summary
-  2048 / web          => 19/19 cases identical, 24044 inputs, 24063 recorded states
-  2048 / godot        => 19/19 cases identical, 24044 inputs, 24063 recorded states
-  2048 / bevy         => 19/19 cases identical, 24044 inputs, 24063 recorded states
-  2048 / unity        => 19/19 cases identical, 24044 inputs, 24063 recorded states
+  2048 / web           => 19/19 cases identical, 24044 inputs, 24063 recorded states
+  2048 / godot         => 19/19 cases identical, 24044 inputs, 24063 recorded states
+  2048 / bevy          => 19/19 cases identical, 24044 inputs, 24063 recorded states
+  2048 / unity         => 19/19 cases identical, 24044 inputs, 24063 recorded states
   blocks / web        => 36/36 cases identical, 104208 inputs, 104244 recorded states
-  blocks / godot      => 36/36 cases identical, 104208 inputs, 104244 recorded states
-  blocks / bevy       => 36/36 cases identical, 104208 inputs, 104244 recorded states
-  bricks / web        => 37/37 cases identical, 209600 inputs, 209637 recorded states
-  canvas-bird / web   => 30/30 cases identical, 68409 inputs, 68439 recorded states
-  canvas-bird / godot => 30/30 cases identical, 68409 inputs, 68439 recorded states
-  canvas-bird / bevy  => 30/30 cases identical, 68409 inputs, 68439 recorded states
-  dino / web          => 29/29 cases identical, 63000 inputs, 63029 recorded states
-  dino / godot        => 29/29 cases identical, 63000 inputs, 63029 recorded states
-  dino / bevy         => 29/29 cases identical, 63000 inputs, 63029 recorded states
-  mines / web         => 14/14 cases identical, 628 inputs, 642 recorded states
-  paddles / web       => 19/19 cases identical, 198300 inputs, 198319 recorded states
+  blocks / godot        => 36/36 cases identical, 104208 inputs, 104244 recorded states
+  blocks / bevy        => 36/36 cases identical, 104208 inputs, 104244 recorded states
+  bricks / web         => 37/37 cases identical, 209600 inputs, 209637 recorded states
+  canvas-bird / web    => 30/30 cases identical, 68409 inputs, 68439 recorded states
+  canvas-bird / godot  => 30/30 cases identical, 68409 inputs, 68439 recorded states
+  canvas-bird / bevy   => 30/30 cases identical, 68409 inputs, 68439 recorded states
+  dino / web           => 29/29 cases identical, 63000 inputs, 63029 recorded states
+  dino / godot         => 29/29 cases identical, 63000 inputs, 63029 recorded states
+  dino / bevy          => 29/29 cases identical, 63000 inputs, 63029 recorded states
+  mines / web          => 14/14 cases identical, 628 inputs, 642 recorded states
+  paddles / web        => 19/19 cases identical, 198300 inputs, 198319 recorded states
 ```
 
 A check that cannot fail proves nothing, so each port was also broken on purpose (a constant, a collision offset, a timing gate, a spawn-gap factor): `verify` failed each time, for example 5 of 30 Canvas Bird cases pass with the 30 fps gate changed, 3 of 19 for 2048 with the spawn odds changed from 0.9 to 0.8.
