@@ -203,6 +203,18 @@ test("a game with no recorded cases fails and says to record", () => {
   }
 });
 
+test("a port with no cmd is named in game.json once, not once per case", () => {
+  const root = makeRoot({ a: { web: { cmd: undefined } } });
+  fs.copyFileSync(path.join(root, "games", "a", "cases", "one.json"), path.join(root, "games", "a", "cases", "two.json"));
+  try {
+    const [r] = verifyGames(root, ["a"], null, quiet);
+    assert.equal(r.error, 'games/a/game.json: port "web" has no "cmd" (the command verify runs, an array such as ["node", "ports/web/run.mjs"])');
+    assert.deepEqual([r.cases, r.passed, r.failures.length], [0, 0, 0]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing port command is named once, not once per case", () => {
   const missing = { cmd: ["rea-games-no-such-command"] };
   const root = makeRoot({ a: { missing } });
