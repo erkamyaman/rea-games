@@ -363,7 +363,7 @@ export function formatVisualSummary({ checked, bad }) {
     : `all traces identical with other visual seeds (${n} checked)`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   if (process.argv.includes("--visual")) {
     try {
       const result = await checkVisualIndependence();
