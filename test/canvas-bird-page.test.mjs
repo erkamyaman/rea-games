@@ -11,6 +11,10 @@ for (const [name, html] of [
   ["source", bundleHtml(fs.readFileSync(source, "utf8"), source)],
   ["published", fs.readFileSync(published, "utf8")],
 ]) {
+  test(`Canvas Bird (${name}) has a main landmark and an h1 heading`, () => {
+    assert.match(html, /<main>[\s\S]*<h1>Canvas Bird<\/h1>[\s\S]*<\/main>/);
+    assert.match(html, /<main>[\s\S]*<canvas id="c"[\s\S]*<\/main>/);
+  });
   test(`Canvas Bird (${name}) announces each round transition once`, () => {
     assert.match(html, /id="live"[^>]*aria-live="polite"[^>]*aria-atomic="true"/);
     assert.equal(html.match(/aria-live=/g).length, 1);

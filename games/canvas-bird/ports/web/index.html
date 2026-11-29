@@ -23,13 +23,18 @@
   nav.site a:hover { color: var(--fg); text-decoration: underline; }
   nav.site a:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; color: var(--fg); }
   nav.site a.repo { font-size: 13px; }
+  main { display: contents; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.3px; text-align: center; }
 </style>
 </head>
 <body>
+<main>
 <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
+<h1>Canvas Bird</h1>
 <div id="wrap"><canvas id="c" width="1280" height="960" role="img" aria-label="Canvas Bird game"></canvas></div>
 <p><b>Tap</b>, click or press <b>Space</b> to flap. Pass the pipes. Best: <b id="best">0</b></p>
 <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+</main>
 <script type="module">
 import { createBird } from "./bird.mjs";
 

@@ -105,3 +105,5 @@ readable message instead of a file-system error.
 printed only `Unexpected end of JSON input`, so `list`, `record`, `pack` and `verify` gave no clue which game was
 broken. Wrap the parse in `loadGame` and report the path relative to the repository, keeping the parser's message;
 when several files can fail the same way, name the one that failed.
+
+**A landmark wrapper changed the layout of the page inside it.** Wrapping a play page in `<main>` and giving `main` a flex column made the nav and canvas wrapper flex children, which changes how they size and centre. Give the wrapper `display: contents` when it only adds semantics, so the existing layout is kept.
