@@ -43,11 +43,13 @@
   nav.site a:hover { color:var(--text); text-decoration:underline; }
   nav.site a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; color:var(--text); }
   nav.site a.repo { font-size:13px; }
+  .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 </style>
 </head>
 <body>
 <main>
   <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
+  <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   <header><h1>Blocks</h1><span>own art &middot; rules rebuilt from the recording</span></header>
   <div id="stage">
     <div id="court">
@@ -95,12 +97,15 @@ import { Blocks, W, H, cellsOf } from "./blocks.mjs";
 
   function press(k) { keys.push(k); }
   function tick(dt = STEP) {
-    const wasPlaying = game.playing;
+    const wasPlaying = game.playing, restarted = keys.includes("play");
     game.step({ dt, keys });
     keys = [];
-    if (wasPlaying && !game.playing) { over = true; remember(); }
+    if (wasPlaying && !game.playing) { over = true; remember(); say("Game over, " + game.score + " points, " + game.rows + " rows"); }
+    else if (!wasPlaying && game.playing) say("Playing");
+    else if (restarted && game.playing) say("New game");
     if (game.playing) { started = true; over = false; }
   }
+  function say(text) { $("live").textContent = text; }
   function remember() {
     if (game.score > best) { best = game.score; try { localStorage.setItem("blocks-best", String(best)); } catch {} }
   }
