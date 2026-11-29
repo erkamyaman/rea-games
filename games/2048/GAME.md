@@ -48,7 +48,7 @@ One step is one input: a move, `restart` or `keepPlaying`.
 ## Quirks
 
 - The original replaces its own `keepPlaying` method with a boolean on first use (`this.keepPlaying = true`). It works
-because the handler was already bound, and the port keeps the same behavior with a plain flag.
+  because the handler was already bound, and the port keeps the same behavior with a plain flag.
 - `terminated` is not part of what the actuator receives after `keepPlaying`, because that path never calls it. The
   recording reads it from the manager instead, which is what the page shows.
 - A fixture bug found while recording: a saved game whose tile `position` fields disagree with their place in the grid
