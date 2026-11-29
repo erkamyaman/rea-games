@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { verifyGames, summaryLines, crashReason } from "../lib/verify.mjs";
+import { verifyGames, summaryLines, crashReason, loadGame } from "../lib/verify.mjs";
 
 // A port that answers every case with the recorded trace.
 const ECHO_PORT = `let s = "";
@@ -32,15 +32,82 @@ function makeRoot(games) {
 const quiet = () => {};
 const BROKEN_BUILD = { build: ["node", "-e", "process.exit(1)"] };
 
+test("loadGame names the game.json it cannot parse", () => {
+  const root = makeRoot({ a: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":');
+    assert.throws(() => loadGame(root, "a"), (e) =>
+      e.message.startsWith("games/a/game.json is not valid JSON:") &&
+      e.message.includes("Unexpected end of JSON input"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a failing build is that port's failure, and the other ports and games still run", () => {
   const root = makeRoot({ a: { web: {}, broken: BROKEN_BUILD, last: {} }, b: { web: {} } });
   try {
     const results = verifyGames(root, ["a", "b"], null, quiet);
     assert.deepEqual(results.map((r) => `${r.name}/${r.port}`), ["a/web", "a/broken", "a/last", "b/web"]);
     const broken = results.find((r) => r.port === "broken");
-    assert.match(broken.error, /build of a\/broken failed/);
+    assert.equal(broken.error, "build of a/broken failed");
     for (const r of results.filter((r) => r !== broken)) assert.deepEqual([r.error, r.passed, r.cases], [undefined, 1, 1]);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a broken game.json is summarized and the next game still runs", () => {
+  const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":');
+    const results = verifyGames(root, ["a", "b"], "web", quiet);
+    assert.equal(results.length, 2);
+    assert.match(results[0].error, /^games\/a\/game\.json is not valid JSON:/);
+    assert.equal(results[1].passed, 1);
+    const [failed, passed] = summaryLines(results);
+    assert.match(failed, /^a +=> FAIL games\/a\/game\.json is not valid JSON:/);
+    assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a game.json without a ports object is summarized and the next game still runs", () => {
+  for (const content of ['{"name":"a"}', '{"name":"a","ports":null}', '{"name":"a","ports":[]}', "null"]) {
+    const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+    try {
+      fs.writeFileSync(path.join(root, "games", "a", "game.json"), content);
+      const results = verifyGames(root, ["a", "b"], "web", quiet);
+      assert.equal(results.length, 2);
+      assert.equal(results[0].error, 'games/a/game.json has no "ports" object');
+      assert.equal(results[1].passed, 1);
+      const [failed, passed] = summaryLines(results);
+      assert.match(failed, /^a +=> FAIL games\/a\/game\.json has no "ports" object$/);
+      assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a missing build command names the command and for cargo and dotnet says what to install", () => {
+  const missingCargo = { build: ["cargo", "build"] };
+  const missingDotnet = { build: ["dotnet", "build"] };
+  const missingGeneric = { build: ["rea-games-no-such-builder"] };
+  const root = makeRoot({ a: { bevy: missingCargo, unity: missingDotnet, other: missingGeneric } });
+  const savedPath = process.env.PATH;
+  process.env.PATH = ""; // ensure cargo and dotnet cannot be found even on machines that have them
+  try {
+    const results = verifyGames(root, ["a"], null, quiet);
+    const bevy = results.find((r) => r.port === "bevy");
+    assert.equal(bevy.error, "build of a/bevy failed: cargo not found (install Rust from https://rustup.rs)");
+    const unity = results.find((r) => r.port === "unity");
+    assert.equal(unity.error, "build of a/unity failed: dotnet not found (install the .NET 10 SDK from https://dot.net)");
+    const other = results.find((r) => r.port === "other");
+    assert.equal(other.error, "build of a/other failed: rea-games-no-such-builder not found");
+  } finally {
+    process.env.PATH = savedPath;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
@@ -170,6 +237,34 @@ test("a missing port command is named once, not once per case", () => {
   }
 });
 
+test("a port without a usable cmd names the game.json, the port and the missing cmd, once (issue #206)", () => {
+  const root = makeRoot({ a: { web: {}, typo: {}, empty: {}, string: {}, last: {} } });
+  const gameJson = path.join(root, "games", "a", "game.json");
+  const meta = JSON.parse(fs.readFileSync(gameJson, "utf8"));
+  meta.ports.web = { play: "ports/web/index.html" };
+  meta.ports.typo = { command: ["node", "port.mjs"] };
+  meta.ports.empty = { cmd: [] };
+  meta.ports.string = { cmd: "node port.mjs" };
+  fs.writeFileSync(gameJson, JSON.stringify(meta));
+  fs.copyFileSync(path.join(root, "games", "a", "cases", "one.json"), path.join(root, "games", "a", "cases", "two.json"));
+  try {
+    const lines = [];
+    const results = verifyGames(root, ["a"], null, (l) => lines.push(l));
+    const why = 'has no "cmd" (the command verify runs, a non-empty array such as ["node", "ports/web/run.mjs"])';
+    assert.deepEqual(results.map((r) => [r.port, r.error, r.failures.length]), [
+      ["web", `the web port in games/a/game.json ${why}`, 0],
+      ["typo", `the typo port in games/a/game.json ${why}`, 0],
+      ["empty", `the empty port in games/a/game.json ${why}`, 0],
+      ["string", `the string port in games/a/game.json ${why}`, 0],
+      ["last", undefined, 0],
+    ]);
+    assert.equal(lines.filter((l) => l.includes("the web port in games/a/game.json")).length, 1, lines.join("\n"));
+    assert.deepEqual([results.at(-1).passed, results.at(-1).cases], [2, 2]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing Godot names the binary and points to REA_GODOT", () => {
   const root = makeRoot({ a: { godot: { cmd: ["godot", "--headless"] } } });
   const saved = process.env.REA_GODOT;
@@ -262,6 +357,99 @@ test("a game with no cases folder fails the same way as an empty one", () => {
     assert.deepEqual(summaryLines(results), [
       "a / web  => FAIL no recorded cases in games/a/cases; run: rea-games record a",
       "b / web  => 1/1 cases identical, 2 inputs, 2 recorded states",
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a truncated case names its file and the other cases still run", () => {
+  const root = makeRoot({ a: { web: {} } });
+  const cases = path.join(root, "games", "a", "cases");
+  fs.copyFileSync(path.join(cases, "one.json"), path.join(cases, "two.json"));
+  fs.writeFileSync(path.join(cases, "one.json"), '{"inputs":[');
+  try {
+    const lines = [];
+    const [r] = verifyGames(root, ["a"], null, (l) => lines.push(l));
+    assert.equal(r.error, undefined);
+    assert.deepEqual([r.cases, r.passed], [2, 1]);
+    assert.deepEqual(r.failures, [{ file: "one.json", problem: "cannot read the case (Unexpected end of JSON input)" }]);
+    assert.ok(lines.includes("  FAIL one.json: cannot read the case (Unexpected end of JSON input)"), lines.join("\n"));
+    assert.ok(lines.includes("  ok   two.json  (2 inputs)"), lines.join("\n"));
+    assert.deepEqual(summaryLines([r]), ["a / web  => FAIL 1/2 cases identical, 2 inputs, 2 recorded states"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a .json.gz that is not gzip names its file and the other cases still run", () => {
+  const root = makeRoot({ a: { web: {} } });
+  const cases = path.join(root, "games", "a", "cases");
+  fs.writeFileSync(path.join(cases, "bad.json.gz"), "notgzip");
+  try {
+    const lines = [];
+    const [r] = verifyGames(root, ["a"], null, (l) => lines.push(l));
+    assert.equal(r.error, undefined);
+    assert.deepEqual([r.cases, r.passed], [2, 1]);
+    assert.deepEqual(r.failures, [{ file: "bad.json.gz", problem: "cannot read the case (incorrect header check)" }]);
+    assert.ok(lines.includes("  FAIL bad.json.gz: cannot read the case (incorrect header check)"), lines.join("\n"));
+    assert.ok(lines.includes("  ok   one.json  (2 inputs)"), lines.join("\n"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A port that answers like ECHO_PORT, after `change` has had its way with the answer.
+const portThat = (change) => `let s = "";
+process.stdin.on("data", (d) => (s += d));
+process.stdin.on("end", () => {
+  const c = JSON.parse(s);
+  const out = { trace: c.trace, tapeUsed: c.tape.length };
+  (${change})(out);
+  process.stdout.write(JSON.stringify(out));
+});
+`;
+
+test("verify names where the trace differs and how many random numbers a port used (issue #200)", () => {
+  const ports = {
+    trace: portThat("(out) => { out.trace[1].s = 7; }"),
+    tape: portThat("(out) => { out.tapeUsed = 0; }"),
+    both: portThat("(out) => { out.trace[0].s = 5; out.tapeUsed = 3; }"),
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures]), [
+      ["trace", 0, [{ file: "one.json", problem: "trace differs at [1].s: 1 != 7" }]],
+      ["tape", 0, [{ file: "one.json", problem: "used 0 of the 1 recorded random numbers" }]],
+      // A differing trace is reported first: the random-number count is only checked on an identical trace.
+      ["both", 0, [{ file: "one.json", problem: "trace differs at [0].s: 0 != 5" }]],
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a port may print its result as pretty-printed JSON, after a banner or not (issue #199)", () => {
+  const answer = (before, indent) =>
+    `let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const c = JSON.parse(s); ` +
+    `process.stdout.write(${JSON.stringify(before)} + JSON.stringify({ trace: c.trace, tapeUsed: c.tape.length }, null, ${indent}) + "\\n"); });\n`;
+  const ports = {
+    pretty: answer("", 2),
+    banner: answer("Godot Engine v4.4.1.stable\n", 0),
+    bannerpretty: answer("Godot Engine v4.4.1.stable\n\n", 2),
+    notjson: 'process.stdout.write("hello\\n{ not json\\n");\n',
+  };
+  const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
+  try {
+    for (const [name, code] of Object.entries(ports)) fs.writeFileSync(path.join(root, "games", name, "answer.mjs"), code);
+    const results = verifyGames(root, Object.keys(ports), null, quiet);
+    assert.deepEqual(results.map((r) => [r.name, r.passed, r.failures[0]?.problem]), [
+      ["pretty", 1, undefined],
+      ["banner", 1, undefined],
+      ["bannerpretty", 1, undefined],
+      ["notjson", 0, "port printed something that is not JSON"],
     ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

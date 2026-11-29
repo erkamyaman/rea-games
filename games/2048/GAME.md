@@ -1,7 +1,7 @@
 # 2048: behavior spec
 
 Original: [gabrielecirulli/2048](https://github.com/gabrielecirulli/2048) (MIT), vendored unmodified in
-`originals/2048/src` (the rules live in `game_manager.js`, `grid.js`, `tile.js`). All three ports in this folder
+`originals/2048/src` (the rules live in `game_manager.js`, `grid.js`, `tile.js`). All four ports in this folder
 were written from this page, not by translating those files.
 
 ## What was recorded
@@ -20,29 +20,33 @@ After each input the case stores a snapshot: the 4x4 grid (`grid[x][y]`, 0 = emp
 
 ## Constants
 
-- Grid: 4x4, empty cells are 0.
-- Spawned tile: `2` with probability 0.9, `4` with probability 0.1.
-- Win: a merge that makes 2048 sets `won`.
-- New game: two start tiles.
+- Grid: 4x4.
+- New tile: 2 when its random number is `r < 0.9`, otherwise 4.
+- Win: a merge that makes 2048.
+- Start tiles after `restart`: two.
 
 ## Randomness (the tape order)
 
-**The random numbers are drawn in this order**: first the value
+After a move that changed the grid, one tile appears. **The random numbers are drawn in this order**: first the value
 (`r < 0.9` gives 2, otherwise 4), then the place (`floor(r * free)` into the free cells listed column by column,
-top to bottom within a column, `x` outer, `y` inner).
+top to bottom within a column, `x` outer, `y` inner). `restart` sets up the new game with two start tiles: two
+value+place pairs from the tape.
 
 ## Order of operations in one step
 
-- 4x4 grid. A move slides every tile as far as it goes toward the wall. Tiles that touch with the same value merge
-into one of double value, **once per move per tile**, and the pair nearest the wall merges first (`[2,2,2,2]` slides
-to `[4,4,0,0]`, `[2,2,2,0]` to `[4,2,0,0]`).
-- Score grows by the value of each merged tile. A merge that makes 2048 sets `won`.
-- A move that changes nothing is ignored: no new tile, no actuate, score unchanged.
-- After a move that changed the grid, one tile appears.
-- If no cell is free and no two neighbours are equal, `over` is set.
-- `terminated = over || (won && !keepPlaying)`. Moves are ignored while terminated.
-- `keepPlaying` clears the won overlay only; it does not change the grid or draw a tile. `restart` clears the
-saved game, then sets up a new one with two start tiles (two value+place pairs from the tape).
+One step is one input: a move, `restart` or `keepPlaying`.
+
+- **Move.** Moves are ignored while terminated. Otherwise:
+  1. Every tile slides as far as it goes toward the wall. Tiles that touch with the same value merge into one of
+     double value, **once per move per tile**, and the pair nearest the wall merges first (`[2,2,2,2]` slides to
+     `[4,4,0,0]`, `[2,2,2,0]` to `[4,2,0,0]`).
+  2. Score grows by the value of each merged tile. A merge that makes 2048 sets `won`.
+  3. A move that changes nothing is ignored: no new tile, no actuate, score unchanged.
+  4. After a move that changed the grid, one tile appears (see Randomness (the tape order)).
+  5. If no cell is free and no two neighbours are equal, `over` is set.
+- `terminated = over || (won && !keepPlaying)`.
+- **keepPlaying** clears the won overlay only; it does not change the grid or draw a tile.
+- **restart** clears the saved game, then sets up a new one with two start tiles (two value+place pairs from the tape).
 - `best` is the highest score seen since the page loaded and survives `restart`.
 
 ## Quirks
@@ -61,6 +65,15 @@ Nothing yet.
 ## Coverage
 
 Nothing yet.
+
+## Not modelled, and why that is safe
+
+Nothing is listed here yet; what the recordings leave out is under Not covered.
+
+## Coverage
+
+Nothing has been counted off the traces yet (`record.mjs` has no coverage count); the cases were built to reach the
+states listed under What was recorded.
 
 ## Not covered
 

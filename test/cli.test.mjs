@@ -131,10 +131,21 @@ export function record() {
 test("verify --port with no value, or followed by a flag, exits 2 with the game's ports", () => {
   const r = run("verify", "2048", "--port", "--something");
   assert.equal(r.status, 2);
-  assert.equal(r.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy)");
+  assert.equal(r.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy, unity)");
   const end = run("verify", "2048", "--port");
   assert.equal(end.status, 2);
-  assert.equal(end.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy)");
+  assert.equal(end.stderr.trim(), "--port needs a value (2048 has: web, godot, bevy, unity)");
+});
+
+test("verify and pack with a second game name exit 2 before anything runs", () => {
+  const v = run("verify", "mines", "paddles", "--port", "web");
+  assert.equal(v.status, 2);
+  assert.equal(v.stderr.trim(), "rea-games: verify takes one game (or all), got: mines paddles");
+  assert.equal(v.stdout, "");
+  const p = run("pack", "mines", "paddles");
+  assert.equal(p.status, 2);
+  assert.equal(p.stderr.trim(), "rea-games: pack takes one game (or all), got: mines paddles");
+  assert.equal(p.stdout, "");
 });
 
 test("verify reads --port=<name> like --port <name>", () => {
@@ -181,4 +192,49 @@ test("verify all --port skips games without that port, but fails when no game ha
   const named = run("verify", "bricks", "--port", "bevy");
   assert.equal(named.status, 1);
   assert.match(named.stdout, /FAIL bricks has no port "bevy" \(has: web\)/);
+});
+
+test("new and list exit 2 on extra arguments before running", () => {
+  const gamesDir = path.join(root, "games");
+  const beforeGames = fs.readdirSync(gamesDir).sort();
+  const n = run("new", "bbb", "ccc");
+  assert.equal(n.status, 2);
+  assert.equal(n.stderr.trim(), "rea-games: new takes one game, got: bbb ccc");
+  assert.equal(n.stdout, "");
+  assert.deepEqual(fs.readdirSync(gamesDir).sort(), beforeGames);
+
+  const l = run("list", "extra");
+  assert.equal(l.status, 2);
+  assert.equal(l.stderr.trim(), "rea-games: list takes no arguments, got: extra");
+  assert.equal(l.stdout, "");
+});
+
+test("record with two game names exits 2 and says it takes one game", () => {
+  const r = run("record", "mines", "paddles");
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
+  assert.equal(r.stderr.trim(), "rea-games: record takes one game, got: mines paddles");
+});
+
+test("record all prints the record usage and exits 2", () => {
+  const r = run("record", "all");
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /^usage: rea-games record <game>   \(games: 2048, [^)]+\)$/m);
+});
+
+test("list continues past a broken game.json and exits 1", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rea-games-list-"));
+  try {
+    fs.cpSync(root, tmp, { recursive: true, filter: (src) => !src.includes(`${path.sep}.git${path.sep}`) && !src.endsWith(`${path.sep}.git`) });
+    fs.mkdirSync(path.join(tmp, "games", "aaa"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "games", "aaa", "game.json"), '{"name":');
+    const r = spawnSync(process.execPath, [path.join(tmp, "bin", "rea-games.mjs"), "list"], { encoding: "utf8", cwd: tmp });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /games\/aaa\/game\.json is not valid JSON:/);
+    assert.match(r.stdout, /^blocks /m);
+    assert.match(r.stdout, /^paddles /m);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

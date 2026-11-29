@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import os from "node:os";
+import zlib from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -16,7 +17,8 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/dino.gif");
 const name = process.argv[3] ?? "bot-late-jumper";
 const EVERY = Number(process.argv[4] ?? 15);
-const c = JSON.parse(fs.readFileSync(path.join(root, "games/dino/cases", name + ".json"), "utf8"));
+const caseFile = path.join(root, "games/dino/cases", name + ".json");
+const c = JSON.parse(fs.existsSync(caseFile) ? fs.readFileSync(caseFile, "utf8") : zlib.gunzipSync(fs.readFileSync(caseFile + ".gz")).toString("utf8"));
 
 const serve = (dir) => new Promise((res) => {
   const s = http.createServer((q, r) => {

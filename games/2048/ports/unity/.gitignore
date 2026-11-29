@@ -1,0 +1,15 @@
+# Unity: generated when the project is opened or built
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Build/
+/MemoryCaptures/
+/.vs/
+/*.csproj
+/*.sln
+/*.slnx
+# headless runner build output
+/runner/bin/
+/runner/obj/
