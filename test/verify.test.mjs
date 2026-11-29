@@ -73,6 +73,24 @@ test("a broken game.json is summarized and the next game still runs", () => {
   }
 });
 
+test("a game.json without a ports object is summarized and the next game still runs", () => {
+  for (const content of ['{"name":"a"}', '{"name":"a","ports":null}', '{"name":"a","ports":[]}', "null"]) {
+    const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+    try {
+      fs.writeFileSync(path.join(root, "games", "a", "game.json"), content);
+      const results = verifyGames(root, ["a", "b"], "web", quiet);
+      assert.equal(results.length, 2);
+      assert.equal(results[0].error, 'games/a/game.json has no "ports" object');
+      assert.equal(results[1].passed, 1);
+      const [failed, passed] = summaryLines(results);
+      assert.match(failed, /^a +=> FAIL games\/a\/game\.json has no "ports" object$/);
+      assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test("a missing build command names the command and for cargo points to rustup", () => {
   const missingCargo = { build: ["cargo", "build"] };
   const missingGeneric = { build: ["rea-games-no-such-builder"] };
