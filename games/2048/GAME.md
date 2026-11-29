@@ -8,30 +8,48 @@ were written from this page, not by translating those files.
 
 `record.mjs` runs the original `GameManager` unmodified inside a Node `vm`. Only the browser parts are replaced:
 the input manager, the actuator, the storage, and `Math.random`, whose every value is saved in the case as `tape`.
-After each input the case stores a snapshot: the 4x4 grid (`grid[x][y]`, 0 = empty, x is the column), `score`, `over`,
-`won`, `terminated` and `best`. A port must reproduce every snapshot and use exactly the recorded random numbers.
 
 19 cases, 24,044 inputs: 6 random games, 6 "corner" games (mostly left and down, like a human), 2 games with random
 restarts, 3 late-game boards full of big tiles, one saved game one merge from the win (covers `won`, `terminated`,
 `keepPlaying`) and one that ends because the board fills (covers `over`).
 
-## Rules
+## State that is compared
 
-- 4x4 grid. A move slides every tile as far as it goes toward the wall. Tiles that touch with the same value merge
-  into one of double value, **once per move per tile**, and the pair nearest the wall merges first (`[2,2,2,2]` slides
-  to `[4,4,0,0]`, `[2,2,2,0]` to `[4,2,0,0]`).
-- Score grows by the value of each merged tile. A merge that makes 2048 sets `won`.
-- A move that changes nothing is ignored: no new tile, no actuate, score unchanged.
-- After a move that changed the grid, one tile appears. **The random numbers are drawn in this order**: first the value
-  (`r < 0.9` gives 2, otherwise 4), then the place (`floor(r * free)` into the free cells listed column by column,
-  top to bottom within a column, `x` outer, `y` inner).
-- If no cell is free and no two neighbours are equal, `over` is set.
-- `terminated = over || (won && !keepPlaying)`. Moves are ignored while terminated.
-- `keepPlaying` clears the won overlay only; it does not change the grid or draw a tile. `restart` clears the
-  saved game, then sets up a new one with two start tiles (two value+place pairs from the tape).
+After each input the case stores a snapshot: the 4x4 grid (`grid[x][y]`, 0 = empty, x is the column), `score`, `over`,
+`won`, `terminated` and `best`. A port must reproduce every snapshot and use exactly the recorded random numbers.
+
+## Constants
+
+- Grid: 4x4.
+- New tile: 2 when its random number is `r < 0.9`, otherwise 4.
+- Win: a merge that makes 2048.
+- Start tiles after `restart`: two.
+
+## Randomness (the tape order)
+
+After a move that changed the grid, one tile appears. **The random numbers are drawn in this order**: first the value
+(`r < 0.9` gives 2, otherwise 4), then the place (`floor(r * free)` into the free cells listed column by column,
+top to bottom within a column, `x` outer, `y` inner). `restart` sets up the new game with two start tiles: two
+value+place pairs from the tape.
+
+## Order of operations in one step
+
+One step is one input: a move, `restart` or `keepPlaying`.
+
+- **Move.** Moves are ignored while terminated. Otherwise:
+  1. Every tile slides as far as it goes toward the wall. Tiles that touch with the same value merge into one of
+     double value, **once per move per tile**, and the pair nearest the wall merges first (`[2,2,2,2]` slides to
+     `[4,4,0,0]`, `[2,2,2,0]` to `[4,2,0,0]`).
+  2. Score grows by the value of each merged tile. A merge that makes 2048 sets `won`.
+  3. A move that changes nothing is ignored: no new tile, no actuate, score unchanged.
+  4. After a move that changed the grid, one tile appears (see Randomness (the tape order)).
+  5. If no cell is free and no two neighbours are equal, `over` is set.
+- `terminated = over || (won && !keepPlaying)`.
+- **keepPlaying** clears the won overlay only; it does not change the grid or draw a tile.
+- **restart** clears the saved game, then sets up a new one with two start tiles (two value+place pairs from the tape).
 - `best` is the highest score seen since the page loaded and survives `restart`.
 
-## Quirks worth knowing
+## Quirks
 
 - The original replaces its own `keepPlaying` method with a boolean on first use (`this.keepPlaying = true`). It works
   because the handler was already bound, and the port keeps the same behavior with a plain flag.
@@ -39,6 +57,15 @@ restarts, 3 late-game boards full of big tiles, one saved game one merge from th
   recording reads it from the manager instead, which is what the page shows.
 - A fixture bug found while recording: a saved game whose tile `position` fields disagree with their place in the grid
   makes the original misbehave (it moves tiles by their own coordinates). Fixtures set `position` to the cell.
+
+## Not modelled, and why that is safe
+
+Nothing is listed here yet; what the recordings leave out is under Not covered.
+
+## Coverage
+
+Nothing has been counted off the traces yet (`record.mjs` has no coverage count); the cases were built to reach the
+states listed under What was recorded.
 
 ## Not covered
 

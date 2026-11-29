@@ -12,11 +12,11 @@ Keep these sections in this order, with these headings. Each one says what goes 
 
 ### What was recorded
 
-How the original was run and recorded (the harness, the inputs, what one case is) and how many cases there are. Example: [games/blocks/GAME.md](../games/blocks/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md) puts the harness in section 1, "How the original is run (the harness)".
+How the original was run and recorded (the harness, the inputs, what one case is) and how many cases there are. Example: [games/blocks/GAME.md](../games/blocks/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md) puts the harness there: what `driver.mjs` replaces and how the intro animation is ended.
 
 ### State that is compared
 
-Every field `verify` compares, in order, with its units. Example: [games/dino/GAME.md](../games/dino/GAME.md), section 2, "State that is compared".
+Every field `verify` compares, in order, with its units. Example: [games/dino/GAME.md](../games/dino/GAME.md).
 
 ### Constants
 
@@ -24,7 +24,7 @@ Every number the port needs, with units and where it came from in the recording.
 
 ### Randomness (the tape order)
 
-Required when the game draws random numbers; omit it when it does not. Say how draws are seeded, saved as the tape, and the order they are consumed in, and give things that do not change play (clouds, particles) a separate stream. Example: [games/blocks/GAME.md](../games/blocks/GAME.md) ("Randomness (the tape order)"); [games/dino/GAME.md](../games/dino/GAME.md) ("Two random tapes").
+Required when the game draws random numbers; omit it when it does not. Say how draws are seeded, saved as the tape, and the order they are consumed in, and give things that do not change play (clouds, particles) a separate stream. Example: [games/blocks/GAME.md](../games/blocks/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md) (two streams, only one of them on the tape).
 
 ### Order of operations in one step
 
@@ -32,19 +32,19 @@ The rules, as the ordered steps inside one step (one frame), with the formulas. 
 
 ### Quirks
 
-Oddities and bugs the original has, kept on purpose, with the evidence from the recording. Example: [games/2048/GAME.md](../games/2048/GAME.md) ("Quirks worth knowing"); [games/blocks/GAME.md](../games/blocks/GAME.md).
+Oddities and bugs the original has, kept on purpose, with the evidence from the recording. Example: [games/2048/GAME.md](../games/2048/GAME.md); [games/blocks/GAME.md](../games/blocks/GAME.md).
 
 ### Not modelled, and why that is safe
 
-Everything left out, each with why it cannot change the trace. Example: [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md), section 11.
+Everything left out, each with why it cannot change the trace. Example: [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md).
 
 ### Coverage
 
-What the cases cover, read off the traces, not from the port. Example: [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md) ("Coverage of the recording"); [games/blocks/GAME.md](../games/blocks/GAME.md).
+What the cases cover, read off the traces, not from the port. Example: [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md); [games/blocks/GAME.md](../games/blocks/GAME.md).
 
 ### Not covered
 
-The honest list of what the recordings do not cover. Example: [games/2048/GAME.md](../games/2048/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md), section 13 ("Not matched / not covered (honest list)").
+The honest list of what the recordings do not cover. Example: [games/2048/GAME.md](../games/2048/GAME.md); [games/dino/GAME.md](../games/dino/GAME.md).
 
 ## Optional sections
 
@@ -52,4 +52,4 @@ A game may add a section where the required ones do not fit (for example [games/
 
 ## Where this comes from
 
-These headings are the common shape of the first four specs the repo shipped: [games/2048/GAME.md](../games/2048/GAME.md), [games/dino/GAME.md](../games/dino/GAME.md), [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md) and [games/blocks/GAME.md](../games/blocks/GAME.md). They do not all follow it yet: 2048 has no Constants or order-of-operations section, and dino numbers its sections 1 to 13. Those files are not rewritten here; a follow-up can align them.
+These headings are the common shape of the first four specs the repo shipped: [games/2048/GAME.md](../games/2048/GAME.md), [games/dino/GAME.md](../games/dino/GAME.md), [games/canvas-bird/GAME.md](../games/canvas-bird/GAME.md) and [games/blocks/GAME.md](../games/blocks/GAME.md). Every shipped `GAME.md` now uses them, in this order.
