@@ -35,16 +35,22 @@ function openPage(html, store = null) {
     return elements.get(id);
   };
   const listeners = {}, fills = new Set();
+  // the on-screen pad: one button per key, each remembering its listeners
+  const pad = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].map((key) => {
+    const on = {};
+    return { dataset: { key }, on, addEventListener: (type, fn) => { on[type] = fn; } };
+  });
   let frame = null, now = 0;
   const document = {
     getElementById: el,
-    querySelectorAll: () => [],
+    querySelectorAll: (q) => (q === "#pad button" ? pad : []),
     documentElement: { dataset: {} },
     hidden: false,
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
   };
   vm.runInNewContext(script, {
-    document, window: { devicePixelRatio: 1 }, Math,
+    // the first food lands at row 10, column 13, away from every path the tests take
+    document, window: { devicePixelRatio: 1 }, Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     ...(store ? { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } } : {}),
     performance: { now: () => now },
     requestAnimationFrame: (fn) => { frame = fn; },
@@ -60,7 +66,9 @@ function openPage(html, store = null) {
   const hide = () => { document.hidden = true; for (const fn of listeners.visibilitychange) fn(); };
   const press = (key) => { send("keydown", key); send("keyup", key); tick(); };
   tick(); tick();
-  return { el, tick, press, send, hide, fills, msgOff: () => el("msg").classList.contains("off"), live: () => el("live").textContent, text: (id) => el(id).textContent };
+  const padTap = (key, detail) => { const b = pad.find((x) => x.dataset.key === key); if (detail) b.on.pointerdown({ preventDefault() {} }); b.on.click({ detail }); p.tick(); };
+  const p = { el, tick, press, send, hide, fills, padTap, msgOff: () => el("msg").classList.contains("off"), live: () => el("live").textContent, text: (id) => el(id).textContent };
+  return p;
 }
 
 for (const [name, load] of Object.entries(pages)) {
@@ -147,5 +155,15 @@ for (const [name, load] of Object.entries(pages)) {
     assert.equal(p.text("msgtitle"), "Paused");
     assert.equal(p.send("keydown", "ArrowDown", "SELECT"), false);
     assert.equal(p.send("keydown", "ArrowDown", "BODY"), true);
+  });
+
+  test(`${name}: a pad button acts once for a finger and once for a keyboard or screen reader click`, () => {
+    const p = openPage(load());
+    p.press(" ");
+    p.press("ArrowDown");
+    p.padTap("Space", 1); // a finger: pointerdown pauses, the click that follows does nothing more
+    assert.equal(p.text("msgtitle"), "Paused");
+    p.padTap("Space", 0); // Enter on the focused button, or a screen reader: a click with no pointer
+    assert.equal(p.msgOff(), true);
   });
 }

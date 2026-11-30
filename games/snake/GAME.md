@@ -3,7 +3,8 @@
 Original: JavaScript-Snake by Patrick Gillespie (patorjk/JavaScript-Snake, MIT), vendored unmodified in
 `originals/snake` (`src/index.html` the page, `src/js/snake.js` the game, `src/js/init.js` the set-up, `src/css` the
 themes; the TuiCss fonts, `package-lock.json`, `.all-contributorsrc` and a `Thumbs.db` are left out, see `NOTICE`).
-The page loads `js/snake.js` and `js/init.js` as plain scripts, so it runs without its Parcel build. The port in
+The page loads `js/snake.js` and `js/init.js` as plain scripts, so it runs without its Parcel build. That build
+(`npm start` in the original) is not used here, and it would stop at the left-out fonts, which `src/index.html` preloads. The port in
 `ports/web/snake.mjs` was written from this page and from reading the original's rules, not by translating them line
 by line. "Snake" is the generic name of the game.
 

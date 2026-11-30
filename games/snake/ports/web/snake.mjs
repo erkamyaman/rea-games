@@ -226,9 +226,10 @@ export class Snake {
 
   snapshot() {
     const grid = [];
-    for (let r = 1; r <= this.rows; r++) {
+    // the grid as built: a window over 5,000 px can give a fractional size, and then the loops that build it decide
+    for (let r = 1; r < this.grid.length - 1; r++) {
       let line = "";
-      for (let c = 1; c <= this.cols; c++) { const v = this.grid[r][c]; line += v === 0 ? "." : v === 1 ? "#" : v === -1 ? "*" : "?"; }
+      for (let c = 1; c < this.grid[r].length - 1; c++) { const v = this.grid[r][c]; line += v === 0 ? "." : v === 1 ? "#" : v === -1 ? "*" : "?"; }
       grid.push(line);
     }
     return {

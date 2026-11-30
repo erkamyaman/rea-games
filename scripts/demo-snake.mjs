@@ -22,11 +22,16 @@ const file = path.join(root, "games/snake/cases", name + ".json");
 const c = JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : zlib.gunzipSync(fs.readFileSync(file + ".gz")).toString("utf8"));
 const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 700));
 
+// serves the port's folder to this machine only, and nothing outside that folder
 const serve = (dir) => new Promise((res) => {
+  const base = path.resolve(dir);
   const s = http.createServer((q, r) => {
-    const f = path.join(dir, q.url === "/" ? "index.html" : decodeURIComponent(q.url.split("?")[0]));
+    let f;
+    try { f = path.resolve(base, q.url === "/" ? "index.html" : "." + decodeURIComponent(q.url.split("?")[0])); }
+    catch { r.statusCode = 400; r.end(); return; }
+    if (!f.startsWith(base + path.sep)) { r.statusCode = 403; r.end(); return; }
     try { r.setHeader("content-type", f.endsWith(".html") ? "text/html" : "text/javascript"); r.end(fs.readFileSync(f)); } catch { r.statusCode = 404; r.end(); }
-  }).listen(0, () => res(s));
+  }).listen(0, "127.0.0.1", () => res(s));
 });
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rea-snake-"));
@@ -35,7 +40,7 @@ const sPort = await serve(path.join(root, "games/snake/ports/web"));
 const browser = await pw.chromium.launch();
 const right = await browser.newPage({ viewport: { width: 420, height: 720 }, deviceScaleFactor: 2 });
 await right.addInitScript(([tape, view]) => { window.__tape = tape; window.__view = view; }, [c.tape, c.viewport]);
-await right.goto(`http://localhost:${sPort.address().port}/`);
+await right.goto(`http://127.0.0.1:${sPort.address().port}/`);
 await right.waitForFunction(() => window.__rea);
 await right.addStyleTag({ content: "nav.site,header,p.keys,.hud,#pad{display:none}main{width:200px}" });
 const portShot = right.locator("#court");

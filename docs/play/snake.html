@@ -313,9 +313,10 @@ class Snake {
 
   snapshot() {
     const grid = [];
-    for (let r = 1; r <= this.rows; r++) {
+    // the grid as built: a window over 5,000 px can give a fractional size, and then the loops that build it decide
+    for (let r = 1; r < this.grid.length - 1; r++) {
       let line = "";
-      for (let c = 1; c <= this.cols; c++) { const v = this.grid[r][c]; line += v === 0 ? "." : v === 1 ? "#" : v === -1 ? "*" : "?"; }
+      for (let c = 1; c < this.grid[r].length - 1; c++) { const v = this.grid[r][c]; line += v === 0 ? "." : v === 1 ? "#" : v === -1 ? "*" : "?"; }
       grid.push(line);
     }
     return {
@@ -436,12 +437,13 @@ const { Snake, boardSize, READY, PLAYING } = __mod0;
     game.keyDown(k);
   });
   document.addEventListener("keyup", (e) => { const k = nameOf(e); if (k && !own(e)) { e.preventDefault(); game.keyUp(k); } });
-  // touch: the pad presses a key and lets go of it at once, like a quick tap of a real key
-  for (const b of document.querySelectorAll("#pad button")) b.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    const k = b.dataset.key;
-    game.keyDown(k); game.keyUp(k);
-  });
+  // touch: the pad presses a key and lets go of it at once, like a quick tap of a real key. A finger acts as it
+  // lands; a click with no pointer behind it (Enter or Space on a focused pad button, a screen reader) acts too.
+  const tap = (b) => { const k = b.dataset.key; game.keyDown(k); game.keyUp(k); };
+  for (const b of document.querySelectorAll("#pad button")) {
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); tap(b); });
+    b.addEventListener("click", (e) => { if (e.detail === 0) tap(b); });
+  }
   // a swipe on the board steers too
   let from = null;
   cv.addEventListener("pointerdown", (e) => { from = [e.clientX, e.clientY]; });
