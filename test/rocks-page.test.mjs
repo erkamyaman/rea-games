@@ -54,9 +54,10 @@ function openPage(html) {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   const tick = (ms = 16) => { now += ms; frame(now); };
-  const send = (type, k, code) => {
-    const e = { key: k, code, repeat: false, ctrlKey: false, metaKey: false, preventDefault() {} };
+  const send = (type, k, code, target) => {
+    const e = { key: k, code, target, repeat: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; } };
     for (const fn of listeners[type]) fn(e);
+    return e;
   };
   const button = (key, type, e = {}) => {
     for (const fn of buttons.find((b) => b.dataset.key === key).on[type] ?? []) fn({ pointerId: 1, detail: 1, preventDefault() {}, ...e });
@@ -123,6 +124,20 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.game.keys.up, true, "held until the next frame");
     page.tick();
     assert.equal(page.game.keys.up, false);
+  });
+
+  test(`${name}: Space on a focused pad button is left to the button`, () => {
+    const page = openPage(read());
+    page.tick();
+    const pause = { closest: (q) => (q === "#pad" ? {} : null) }; // the focused II button
+    const down = page.send("keydown", " ", "Space", pause), up = page.send("keyup", " ", "Space", pause);
+    assert.equal(down.prevented || up.prevented, false, "the browser's own click on the button still happens");
+    page.tick();
+    assert.equal(page.game.state, "waiting", "Space did not start a game as Fire");
+    // focus anywhere else: Space is Fire, and starts the game
+    page.send("keydown", " ", "Space", { closest: () => null }); page.send("keyup", " ", "Space", { closest: () => null });
+    page.tick();
+    assert.equal(page.game.state, "start");
   });
 
   test(`${name}: a stopped frame loop says how to go on`, () => {

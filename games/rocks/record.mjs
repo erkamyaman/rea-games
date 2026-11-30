@@ -213,9 +213,12 @@ export async function record({ only, log = () => {} } = {}) {
     const res = await runCase({ seed: c.seed, player: c.make() });
     const { tape, inputs: inp, trace } = res;
     for (const [k, v] of Object.entries(res.callers)) callers[k] = (callers[k] || 0) + v;
-    fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify({ game: "rocks", name: c.name, seed: c.seed, clock0: T0, tape, inputs: inp, trace }));
-    // the packed copy of this case is now stale (verify would read both); cases not recorded this run keep theirs
-    fs.rmSync(path.join(outDir, `${c.name}.json.gz`), { force: true });
+    // written beside the case first, then renamed over it: an interrupted run never leaves a half-written case. The
+    // packed copy of this case is stale once the new one is in (verify would read both); other cases keep theirs.
+    const file = path.join(outDir, `${c.name}.json`);
+    fs.writeFileSync(file + ".part", JSON.stringify({ game: "rocks", name: c.name, seed: c.seed, clock0: T0, tape, inputs: inp, trace }));
+    fs.rmSync(file + ".gz", { force: true });
+    fs.renameSync(file + ".part", file);
     const a = analyze(trace, inp);
     frames += trace.length; inputs += inp.length;
     log(`${c.name.padEnd(16)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(5)} ${JSON.stringify(a)}`);
