@@ -1,0 +1,19 @@
+{
+  "name": "cruel-mines",
+  "title": "Cruel Mines",
+  "original": {
+    "repo": "pwmarcz/kaboom",
+    "license": "MIT",
+    "path": "originals/cruel-mines"
+  },
+  "record": "record.mjs",
+  "ports": {
+    "web": {
+      "cmd": [
+        "node",
+        "ports/web/run.mjs"
+      ],
+      "play": "ports/web/index.html"
+    }
+  }
+}

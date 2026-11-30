@@ -75,6 +75,13 @@ line and adds the first frame of the stack under it. A message can go on in line
 begins, `Error: boom` or `AssertionError [ERR_ASSERTION]: ...`, but not past an earlier stack. Check a message taken from
 another program's output against what it really prints.
 
+**A port matched the hint text everywhere but one press.** Cruel Mines' port computed "could a flag off the boundary be
+on an empty cell" exactly, and 13 of 14 cases passed. The original builds that question as a cardinality counter over
+the cells it had not decided before the last move, and when the count asked for is past the counter's end it drops
+the condition and answers yes. When one step in a hundred differs, read the original's encoding of that one question
+before calling the recording wrong; it is usually a quirk the port must keep (here, the solver's memory of decided
+cells).
+
 **Third-party libraries can consume `Math.random()` before the game starts.** jQuery 1.8.3 calls `Math.random()` twice during initialization, which prepended two stray draws to `tape` and shifted every mine placement. Reset the RNG tape after page load finishes so `tape` records only calls from the game itself.
 
 The export scanner missed a regex after `typeof` when a comment came between them. It also mistook the end of a

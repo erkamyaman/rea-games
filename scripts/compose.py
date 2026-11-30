@@ -3,9 +3,11 @@ import json, sys, subprocess, os, glob
 from PIL import Image, ImageDraw, ImageFont
 
 d, out, lt, rt, unit = sys.argv[1:6]
-labels = json.load(open(os.path.join(d, "labels.json")))
+labels = json.load(open(os.path.join(d, "labels.json"), encoding="utf-8"))
 def font(sz, bold=False):
-    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
+    # DejaVu on Linux; on Windows, where DejaVu is not installed, Segoe UI Symbol (it has the check mark)
+    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+              "C:/Windows/Fonts/seguisym.ttf"]:
         if os.path.exists(p): return ImageFont.truetype(p, sz)
     return ImageFont.load_default()
 BG = (20, 22, 28)

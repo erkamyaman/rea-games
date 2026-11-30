@@ -126,6 +126,30 @@ a reveal with a flood fill, a flag) with no console errors. Gaps: the original's
 saved high scores are not recorded, and there is no Godot or Bevy port yet. The game is called "mines" because
 Minesweeper is a trademark; see `NOTICE`.
 
+## Cruel Mines (mines decided as you play)
+
+| Game | Port | Cases | Inputs | Result |
+|---|---|---|---|---|
+| Cruel Mines | web (JS) | 14 | 3,163 | all identical, exact comparison; the solver's layouts come from the case |
+
+Recorded from the unmodified original (MIT) with a fake clock, a taped `Math.random`, and the mine layout its SAT
+solver (MiniSat compiled to JavaScript) returned for each question written down as a second tape (`shapes`). The port
+works out every fact the game decides with (which question each click asks, the per-cell facts in `hints`, the hint
+texts) with its own exact count, no SAT solver, and checks every recorded layout against its own rules before using
+it. It does not choose the layout: `node games/cruel-mines/solver-choice.mjs` shows the choice changes the board
+(678 of 1,624 safe reveals would show another number with another layout that fits) and is not a property of the board
+(the same formula with its clauses reversed gives MiniSat's layout back in 857 of 1,790 questions). See
+`games/cruel-mines/GAME.md`. The 14 cases: 41 boards from 1 x 6 to 30 x 30, 37 games won, 109 lost and undone, 307
+forced guesses, 292 chords, 197 hints. Breaking the hint time (1000 to 1200 ms), the forced-guess rule and the shuffle
+index made 2, 14 and 14 of 14 cases fail; removing the quirk the original has in its off-boundary flag hint made 1
+fail. Measured on Windows (Node 24, Chromium from Playwright).
+
+The play page (`docs/play/cruel-mines.html`) draws its own tiles, numbers, flags and mines and picks its own layouts;
+it was opened from `file://` in headless Chromium and played (reveals, a loss, undo, a flag, the hint, a board size)
+with no console errors. Gaps: the original's settings (allow guessing anywhere, safe mode, countdown, debug),
+double-click and touch are not recorded, and there is no Godot or Bevy port yet. The game is called "cruel-mines";
+see `NOTICE`.
+
 ## Gaps (read before quoting any number)
 
 - **Coverage is what the cases hit.** Dino: only 7 crashes into the flying obstacle, none while speed-dropping; no
@@ -136,7 +160,7 @@ Minesweeper is a trademark; see `NOTICE`.
 - The Dino and Canvas Bird originals are small copies of open-source projects (see `NOTICE`), not the commercial games.
 - Dino's first key press starts a second update chain in the original (two updates per frame); the port reproduces it.
   It was found by comparing, and is written up in `games/dino/GAME.md`.
-- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles and Mines have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
+- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles, Mines and Cruel Mines have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
   headless and fed key presses without errors; nobody has looked at it on screen. Godot 4.4.1 was downloaded from the
   official release and checked against the published SHA-512 before use. Breaking the GDScript port (spawn odds, win
   threshold) made 16 and 3 of 19 cases pass, so the check bites there too.
