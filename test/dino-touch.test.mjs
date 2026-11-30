@@ -65,8 +65,39 @@ function openPage(html) {
       const event = { code, preventDefault() {} };
       for (const fn of globalListeners[type] ?? []) fn(event);
     },
-    step: () => window.__rea.step(1000 / 60),
+    step: () => structuredClone(window.__rea.step(1000 / 60)),
   };
+}
+
+function startAndLand(touch, keyboard) {
+  touch.emit("wrap", "pointerdown");
+  keyboard.key("keydown", "Space");
+
+  let touchSnapshot;
+  let keyboardSnapshot;
+  do {
+    touchSnapshot = touch.step();
+    keyboardSnapshot = keyboard.step();
+    assert.deepEqual(touchSnapshot, keyboardSnapshot);
+  } while (touchSnapshot.tRex.jumping);
+
+  assert.equal(touchSnapshot.playing, true);
+  assert.equal(touchSnapshot.tRex.status, "RUNNING");
+}
+
+function advanceToReleasableJump(touch, keyboard) {
+  touch.emit("wrap", "pointerdown");
+  keyboard.key("keydown", "Space");
+
+  let touchSnapshot;
+  let keyboardSnapshot;
+  do {
+    touchSnapshot = touch.step();
+    keyboardSnapshot = keyboard.step();
+    assert.deepEqual(touchSnapshot, keyboardSnapshot);
+  } while (!(touchSnapshot.tRex.reachedMinHeight && touchSnapshot.tRex.jumpVelocity < -5));
+
+  return touchSnapshot;
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -74,40 +105,49 @@ for (const [name, read] of Object.entries(pages)) {
     const touch = openPage(read());
     const keyboard = openPage(read());
 
-    touch.emit("wrap", "pointerdown");
-    keyboard.key("keydown", "Space");
-    assert.deepEqual(touch.step(), keyboard.step());
-
+    advanceToReleasableJump(touch, keyboard);
     touch.emit("wrap", "pointerup");
     keyboard.key("keyup", "Space");
-    assert.deepEqual(touch.step(), keyboard.step());
+    const touchSnapshot = touch.step();
+    const keyboardSnapshot = keyboard.step();
+
+    assert.deepEqual(touchSnapshot, keyboardSnapshot);
+    assert.ok(touchSnapshot.tRex.jumpVelocity >= -5, "pointerup shortens the active jump");
   });
 
   test(`${name}: pointercancel on the game area releases a jump`, () => {
     const touch = openPage(read());
     const keyboard = openPage(read());
 
-    touch.emit("wrap", "pointerdown");
-    keyboard.key("keydown", "Space");
-    assert.deepEqual(touch.step(), keyboard.step());
-
+    advanceToReleasableJump(touch, keyboard);
     touch.emit("wrap", "pointercancel");
     keyboard.key("keyup", "Space");
-    assert.deepEqual(touch.step(), keyboard.step());
+    const touchSnapshot = touch.step();
+    const keyboardSnapshot = keyboard.step();
+
+    assert.deepEqual(touchSnapshot, keyboardSnapshot);
+    assert.ok(touchSnapshot.tRex.jumpVelocity >= -5, "pointercancel shortens the active jump");
   });
 
   for (const release of ["pointerup", "pointercancel", "pointerleave"]) {
     test(`${name}: duck ${release} matches ArrowDown release`, () => {
       const touch = openPage(read());
       const keyboard = openPage(read());
+      startAndLand(touch, keyboard);
 
       touch.emit("duck", "pointerdown");
       keyboard.key("keydown", "ArrowDown");
-      assert.deepEqual(touch.step(), keyboard.step());
+      const duckingTouch = touch.step();
+      const duckingKeyboard = keyboard.step();
+      assert.deepEqual(duckingTouch, duckingKeyboard);
+      assert.equal(duckingTouch.tRex.ducking, true, "pointerdown starts ducking");
 
       touch.emit("duck", release);
       keyboard.key("keyup", "ArrowDown");
-      assert.deepEqual(touch.step(), keyboard.step());
+      const releasedTouch = touch.step();
+      const releasedKeyboard = keyboard.step();
+      assert.deepEqual(releasedTouch, releasedKeyboard);
+      assert.equal(releasedTouch.tRex.ducking, false, `${release} stops ducking`);
     });
   }
 }
