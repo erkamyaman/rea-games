@@ -5,9 +5,13 @@ from PIL import Image, ImageDraw, ImageFont
 d, out, lt, rt, unit = sys.argv[1:6]
 labels = json.load(open(os.path.join(d, "labels.json"), encoding="utf-8"))
 def font(sz, bold=False):
-    # DejaVu on Linux; on Windows, where DejaVu is not installed, Segoe UI Symbol (it has the check mark)
-    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-              "C:/Windows/Fonts/seguisym.ttf"]:
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    # DejaVu where Linux keeps it, then where Windows keeps fonts installed for everyone or for one user, then Segoe UI
+    # Symbol on Windows without DejaVu (without any of them the captions lose ✓ and ·)
+    win = os.environ.get("WINDIR", "C:/Windows")
+    for p in ["/usr/share/fonts/truetype/dejavu/" + name, os.path.join(win, "Fonts", name),
+              os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts", name),
+              os.path.join(win, "Fonts", "seguisym.ttf")]:
         if os.path.exists(p): return ImageFont.truetype(p, sz)
     return ImageFont.load_default()
 BG = (20, 22, 28)

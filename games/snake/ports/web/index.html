@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake · rea-games</title>
+<meta name="description" content="Steer a growing snake to the food in a verified rebuild of a classic grid game.">
+<meta property="og:title" content="Snake · rea-games">
+<meta property="og:description" content="Steer a growing snake to the food in a verified rebuild of a classic grid game.">
+<meta property="og:image" content="https://erkamyaman.github.io/rea-games/assets/social-preview.png">
+<style>
+  :root { --bg:#14161c; --panel:#20242e; --cell:#1a1d26; --text:#e8eaf0; --muted:#8b93a7; --accent:#ff7a45; --cool:#4fd1e8; --good:#7bd88f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text);
+         font:16px/1.4 system-ui,sans-serif; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  main { width:min(100% - 24px, 560px); padding:14px 0; }
+  header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; gap:12px; }
+  h1 { margin:0; font-size:34px; letter-spacing:-1px; }
+  header span { color:var(--muted); font-size:13px; text-align:right; }
+  .hud { display:flex; gap:18px; margin:0 2px 8px; color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
+  .hud strong { color:var(--text); }
+  #court { position:relative; background:var(--panel); border-radius:12px; padding:8px; touch-action:none; }
+  canvas { display:block; width:100%; height:auto; border-radius:6px; background:var(--cell); }
+  #msg { position:absolute; inset:8px; border-radius:6px; background:rgba(20,22,28,.78); display:grid; place-content:center;
+         text-align:center; gap:12px; padding:12px; }
+  #msg.off { display:none; }
+  #msg h2 { margin:0; font-size:26px; }
+  #msg p { margin:0; color:var(--muted); font-size:14px; }
+  #msg .row { display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap; }
+  #msg button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 18px; font:inherit; font-weight:700; cursor:pointer; }
+  #msg button:focus-visible, #msg select:focus-visible { outline:2px solid var(--cool); outline-offset:2px; }
+  #msg label { color:var(--muted); font-size:14px; }
+  #msg select { background:var(--panel); color:var(--text); border:1px solid #39404f; border-radius:8px; padding:6px 8px; font:inherit; }
+  .hide { display:none !important; }
+  p.keys { margin:12px 2px 0; color:var(--muted); font-size:14px; }
+  kbd { background:var(--panel); border-radius:5px; padding:1px 7px; font:inherit; font-weight:600; color:var(--text); }
+  #pad { display:none; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(3,56px); gap:6px; justify-content:center; margin-top:12px; }
+  #pad button { border:0; border-radius:12px; background:var(--panel); color:var(--text); font:inherit; font-size:20px; touch-action:manipulation; }
+  #pad button:active { background:#2d3341; }
+  @media (pointer: coarse) { #pad { display:grid; } }
+  .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  nav.site { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; font-size:14px; }
+  nav.site a { color:var(--muted); text-decoration:none; padding:4px 0; border-radius:4px; }
+  nav.site a:hover { color:var(--text); text-decoration:underline; }
+  nav.site a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; color:var(--text); }
+  nav.site a.repo { font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
+  <header><h1>Snake</h1><span>own art &middot; rules rebuilt from the recording</span></header>
+  <div class="hud"><span>Length <strong id="len">1</strong></span><span>Best <strong id="best">0</strong></span><span>Mode <strong id="mode">Medium</strong></span></div>
+  <div id="court">
+    <canvas id="c" width="480" height="360" role="img" aria-label="Snake game board"></canvas>
+    <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+    <div id="msg">
+      <h2 id="msgtitle">Snake</h2>
+      <p id="msgsub">Eat the food to grow. Walls and your own tail end the game.</p>
+      <div class="row" id="pick"><label for="speed">Speed</label><select id="speed"><option>Easy</option><option selected>Medium</option><option>Hard</option><option>Impossible</option><option>Rush</option></select></div>
+      <div class="row"><button type="button" id="go">Play</button></div>
+    </div>
+  </div>
+  <div id="pad" aria-label="On-screen controls">
+    <button type="button" data-key="ArrowUp" style="grid-area:1/2" aria-label="Up">&#9650;</button>
+    <button type="button" data-key="ArrowLeft" style="grid-area:2/1" aria-label="Left">&#9664;</button>
+    <button type="button" data-key="Space" style="grid-area:2/2" aria-label="Pause">&#10074;&#10074;</button>
+    <button type="button" data-key="ArrowRight" style="grid-area:2/3" aria-label="Right">&#9654;</button>
+    <button type="button" data-key="ArrowDown" style="grid-area:3/2" aria-label="Down">&#9660;</button>
+  </div>
+  <p class="keys"><kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> steer, the first one starts &middot; <kbd>Space</kbd> pause &middot; <kbd>Space</kbd> or <kbd>Enter</kbd> plays again. Each meal adds five to your length. Rush gets faster with every meal.</p>
+</main>
+<script>
+// A browser will not load ./snake.mjs for a page opened straight from disk (file://), so the buttons would do nothing.
+// The game marks the page ready; if it never did, say what to open instead. The bundled page inlines the rules and is
+// always ready by now.
+addEventListener("load", () => {
+  if (document.documentElement.dataset.ready) return;
+  document.getElementById("msgtitle").textContent = "Open docs/play/snake.html";
+  document.getElementById("msgsub").textContent = "This page loads snake.mjs, which browsers block for a file opened from disk. docs/play/snake.html is the same game in one file, or serve this folder over http.";
+  document.getElementById("go").style.display = "none";
+  document.getElementById("pick").style.display = "none";
+});
+</script>
+<script type="module">
+import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
+
+(function main() {
+  // DEMO HOOK (scripts/demo-snake.mjs): when window.__tape is set, the game draws its random numbers from that
+  // recorded tape, sizes its board from the recorded window (window.__view), and window.__rea.step(input) replays
+  // one recorded input (the page's own clock then idles). Without it the page plays normally.
+  const TAPE = Array.isArray(window.__tape) ? window.__tape : null;
+  let used = 0;
+  const rng = TAPE ? () => { if (used >= TAPE.length) throw new Error("tape used up"); return TAPE[used++]; } : Math.random;
+  // a board of 24 x 18 cells: the window size the original would need for it
+  const VIEW = TAPE && window.__view ? window.__view : { width: 540, height: 440 };
+  const { cols, rows } = boardSize(VIEW.width, VIEW.height);
+  const S = 20, W = cols * S, H = rows * S;
+  const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+  const DPR = Math.min(2, window.devicePixelRatio || 1); // drawn sharp on dense screens
+  cv.width = W * DPR; cv.height = H * DPR;
+  const $ = (id) => document.getElementById(id);
+  const set = (id, v) => { const el = $(id), s = String(v); if (el.textContent !== s) el.textContent = s; };
+  const game = new Snake({ rng, viewport: VIEW, clock0: TAPE ? 1000000 : Math.floor(performance.now()) });
+  // the best length is kept between visits, as the original keeps its high score (not in a replayed demo)
+  let saved = 0;
+  if (!TAPE) try { saved = Math.max(0, Math.floor(+localStorage.getItem("rea-snake-best") || 0)); game.best = saved; game.shown[1] = saved; } catch {}
+  const keep = () => { if (TAPE || game.best === saved) return; saved = game.best; try { localStorage.setItem("rea-snake-best", String(saved)); } catch {} };
+
+  const speed = $("speed");
+  speed.addEventListener("change", () => { game.setMode(speed.value); speed.blur(); });
+
+  // ---- drawing: rounded cells on a faint grid, a brighter head, a round meal
+  // the snake stays dead in the rules until the next game starts; it is drawn dead only until "play again"
+  const lost = () => game.dead && game.board !== READY;
+  function cell(r, c, inset, rad) {
+    ctx.beginPath(); ctx.roundRect((c - 1) * S + inset, (r - 1) * S + inset, S - 2 * inset, S - 2 * inset, rad); ctx.fill();
+  }
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#1f232e";
+    for (let r = 1; r <= rows; r++) for (let c = 1; c <= cols; c++) if ((r + c) % 2 === 0) ctx.fillRect((c - 1) * S, (r - 1) * S, S, S);
+    const [fr, fc] = game.food;
+    if (fr >= 1 && fr <= rows && fc >= 1 && fc <= cols) {
+      ctx.fillStyle = "#ff7a45";
+      ctx.beginPath(); ctx.arc((fc - 0.5) * S, (fr - 0.5) * S, S * 0.32, 0, Math.PI * 2); ctx.fill();
+    }
+    const body = game.body;
+    for (let i = body.length - 1; i >= 0; i--) {
+      const [r, c] = body[i];
+      if (r < 1 || c < 1 || r > rows || c > cols) continue; // not on the board yet, or the head in the wall
+      ctx.fillStyle = i === 0 ? (lost() ? "#ff5a5a" : "#4fd1e8") : i % 2 ? "#2fa8bd" : "#38b6cb";
+      cell(r, c, i === 0 ? 1 : 2, 5);
+    }
+    if (lost()) {
+      const [r, c] = body[0];
+      ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 3;
+      ctx.strokeRect(Math.max(0, Math.min(cols - 1, c - 1)) * S + 1.5, Math.max(0, Math.min(rows - 1, r - 1)) * S + 1.5, S - 3, S - 3);
+    }
+    keep();
+    set("len", body.length); set("best", Math.max(game.best, game.shown[1])); set("mode", game.mode);
+    overlay();
+  }
+
+  // ---- the message over the board: what the rules say is showing
+  let shown = "";
+  function overlay() {
+    let key, title = "", sub = "", button = "", pick = false;
+    if (game.alert) { key = "alert"; title = "New best: " + game.best; sub = "Your best before was " + game.alert.was + "."; button = "OK"; }
+    else if (game.dialog === "welcome") { key = "welcome"; title = "Snake"; sub = "Eat the food to grow. Walls and your own tail end the game."; button = "Play"; pick = true; }
+    else if (game.dialog === "died") { key = "died"; title = "Game over"; sub = "Length " + game.body.length + "."; button = "Play again"; pick = true; }
+    else if (game.dialog === "won") { key = "won"; title = "Board full, you win"; sub = "Length " + game.body.length + "."; button = "Play again"; pick = true; }
+    else if (game.paused && game.board === PLAYING) { key = "paused"; title = "Paused"; sub = "Press Space to go on."; pick = true; }
+    else if (game.board === READY) { key = "ready"; }
+    else key = "";
+    if (key === shown) return;
+    shown = key;
+    $("msg").classList.toggle("off", key === "" || key === "ready");
+    set("msgtitle", title); set("msgsub", sub);
+    $("go").textContent = button; $("go").classList.toggle("hide", !button);
+    $("pick").classList.toggle("hide", !pick);
+    speed.value = game.mode;
+    set("live", key === "ready" ? "Press an arrow key to start." : [title, sub].filter(Boolean).join(" "));
+  }
+  $("go").addEventListener("click", (e) => {
+    if (game.alert) game.click("ok");
+    else if (game.dialog === "welcome") game.click("play");
+    else if (game.dialog) game.click("again");
+    e.currentTarget.blur();
+  });
+
+  // ---- input: keys go straight to the rules, at the moment they happen
+  const NAMES = { ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight",
+    w: "w", W: "w", a: "a", A: "a", s: "s", S: "s", d: "d", D: "d", " ": "Space", Enter: "Enter", Escape: "Escape" };
+  // Ctrl and Cmd shortcuts belong to the browser; any other single key is a key the game does not know
+  const nameOf = (e) => (e.ctrlKey || e.metaKey || e.altKey ? null : NAMES[e.key] ?? (e.key.length === 1 ? "x" : null));
+  // keys on the focused speed list, and Space and Enter on a focused link or button, belong to it (a Tab user picks a
+  // speed, follows "All games" or presses Play)
+  const own = (e) => e.target?.tagName === "SELECT" || ((e.key === " " || e.key === "Enter") && ["A", "BUTTON"].includes(e.target?.tagName));
+  document.addEventListener("keydown", (e) => {
+    const k = nameOf(e);
+    if (!k || own(e)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    game.keyDown(k);
+  });
+  document.addEventListener("keyup", (e) => { const k = nameOf(e); if (k && !own(e)) { e.preventDefault(); game.keyUp(k); } });
+  // touch: the pad presses a key and lets go of it at once, like a quick tap of a real key. A finger acts as it
+  // lands; a click with no pointer behind it (Enter or Space on a focused pad button, a screen reader) acts too.
+  const tap = (b) => { const k = b.dataset.key; game.keyDown(k); game.keyUp(k); };
+  for (const b of document.querySelectorAll("#pad button")) {
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); tap(b); });
+    b.addEventListener("click", (e) => { if (e.detail === 0) tap(b); });
+  }
+  // a swipe on the board steers too
+  let from = null;
+  cv.addEventListener("pointerdown", (e) => { from = [e.clientX, e.clientY]; });
+  cv.addEventListener("pointerup", (e) => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1];
+    from = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    const k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "ArrowRight" : "ArrowLeft") : (dy > 0 ? "ArrowDown" : "ArrowUp");
+    game.keyDown(k); game.keyUp(k);
+  });
+
+  // ---- clock: the rules keep their own timers; the screen only moves the clock on
+  let last = null;
+  function frame(ts) {
+    if (last !== null && !TAPE) game.step({ dt: Math.min(ts - last, 250) });
+    last = ts;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  if (TAPE) window.__rea = {
+    step(input) { game.step(input); draw(); return game.snapshot(); },
+    snapshot: () => game.snapshot(),
+    tapeUsed: () => used,
+  };
+  // like the original, a game pauses when the page is hidden
+  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board === PLAYING && !game.paused) game.setPaused(true); });
+  requestAnimationFrame(frame);
+  document.documentElement.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
