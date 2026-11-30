@@ -89,8 +89,8 @@ happens:
 
 Key events come first, in order. Each key down sets `KEY_STATUS[key]`, and then a second handler acts on `p` (pause),
 `f` (frame counter) and `m` (sound). Each key up clears it. Unpausing sets `last = now` and runs one frame inside the
-handler. Then the clock moves, and every frame callback queued before the step runs once. A frame that finishes without
-being paused queues the next one.
+handler. Then the clock moves, and every frame callback queued so far runs once: those queued before the step, and the
+one an unpause in this step's keys queued. A frame that finishes without being paused queues the next one.
 
 **One frame:**
 
@@ -233,7 +233,7 @@ Read off the traces by `analyze` in `record.mjs`:
 |---|---|
 | games started / game over | 26 / 15, 56 ship deaths |
 | waves cleared | 4 |
-| rocks broken (big / middle / small) | 57 / 157 / 409 |
+| rocks broken (big / middle / small) | 57 / 125 / 232 |
 | saucer appearances / hit by the ship's shots | 30 / 9, 248 saucer shots fired |
 | ship shots | at most 5 in the air at once (reload 10, life 50): the pool of 10 is never used up |
 | speed limit | top ship speed 18.17 px/delta at 100 ms frames (one frame of thrust before the limit acts), 8.24 at 60 Hz |
@@ -253,7 +253,8 @@ The cases: `idle-title`, `sit-still` (never moves: deaths, respawn waits, game o
   shot" branch never runs.
 - The saucer hit while testing against an old outline (its copy look after being hit on a top or bottom row).
 - Two errors (the leftover transforms stacking up).
-- A rock hit by a saucer shot while it is still in an old chain where it ran out; the code path is the same as for any
-  hit.
+- A rock hit by a saucer shot that was fired again while it was still linked in the chain where it last ran out. The
+  stale link only changes who finds whom; the hit is the same code as any other. (A shot that has run out is invisible,
+  so nothing tests it while it waits there; its link only counts as a body in that chain.)
 - Touch controls, and any other canvas size (the iPad page is 1020 x 660).
 - Firefox: there the original uses its own point-in-polygon instead of `isPointInPath`; only Chrome was recorded.

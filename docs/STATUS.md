@@ -135,7 +135,7 @@ Minesweeper is a trademark; see `NOTICE`.
 Recorded from the unmodified original (MIT) with a fake clock and `requestAnimationFrame`, the play stream of
 `Math.random` taped and the two cosmetic callers (exhaust flicker, explosion lines) on their own stream: replaying every
 case with two other cosmetic seeds gave 24 of 24 identical tapes and traces. The 12 cases: 26 games, 15 game overs, 56
-ship deaths, 4 waves cleared, 57 / 157 / 409 big, middle and small rocks broken, 30 saucer appearances (9 shot down,
+ship deaths, 4 waves cleared, 57 / 125 / 232 big, middle and small rocks broken, 30 saucer appearances (9 shot down,
 248 saucer shots), frame times from 8 to 100 ms plus stalls of up to 400 ms, 11 stops and 10 resumes (2 double resumes,
 which leave two frame loops running). One case catches the original's crash (the ship hit twice in one look throws and
 stops the frame loop, and the canvas keeps the ship's transform for every later hit test) and restarts it with pause

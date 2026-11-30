@@ -115,5 +115,7 @@ that turns angles computes its own correctly rounded sine and cosine (`games/roc
 for `Math.atan2`, which differed too. Check a math function against the browser before trusting it in a port.
 
 **An error inside a canvas `save` leaves its transform behind.** When a game throws between `save()` and `restore()`,
-every later drawing and `isPointInPath` call runs under the leftover transform. Rocks does that when its ship is hit
-twice in one frame, and the port has to carry the leftover transform to match what the original finds afterwards.
+every later drawing and every path built after it runs under the leftover transform. `isPointInPath` still takes its
+point in canvas coordinates; what moves is the outline, built under the extra transform. Rocks does that when its ship
+is hit twice in one frame, and the port has to put the leftover transform under every later outline to match what the
+original finds afterwards (it maps the canvas point back through the whole transform once, which is the same test).

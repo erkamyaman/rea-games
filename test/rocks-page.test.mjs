@@ -30,10 +30,15 @@ function openPage(html) {
   };
   el("c").getContext = () => ctx2d;
   const listeners = {};
+  // the touch pad's buttons, each keeping its own listeners
+  const buttons = ["left", "right", "up", "space", "p"].map((key) => {
+    const on = {};
+    return { dataset: { key }, on, addEventListener: (type, fn) => { (on[type] ??= []).push(fn); } };
+  });
   let frame = null, now = 0;
   const document = {
     getElementById: el,
-    querySelectorAll: () => [],
+    querySelectorAll: (q) => (q === "#pad button" ? buttons : []),
     documentElement: { dataset: {} },
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
   };
@@ -49,12 +54,15 @@ function openPage(html) {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   const tick = (ms = 16) => { now += ms; frame(now); };
-  const send = (type, k) => {
-    const e = { key: k, repeat: false, ctrlKey: false, metaKey: false, preventDefault() {} };
+  const send = (type, k, code) => {
+    const e = { key: k, code, repeat: false, ctrlKey: false, metaKey: false, preventDefault() {} };
     for (const fn of listeners[type]) fn(e);
   };
+  const button = (key, type, e = {}) => {
+    for (const fn of buttons.find((b) => b.dataset.key === key).on[type] ?? []) fn({ pointerId: 1, detail: 1, preventDefault() {}, ...e });
+  };
   tick();
-  return { send, tick, game: seen.game, title: () => el("msgtitle").textContent, live: () => el("live").textContent, shown: () => !el("msg").classList.contains("off") };
+  return { send, button, tick, game: seen.game, title: () => el("msgtitle").textContent, live: () => el("live").textContent, shown: () => !el("msg").classList.contains("off") };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -87,6 +95,34 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.game.keys.left, true);
     page.tick();
     assert.equal(page.game.keys.left, false);
+  });
+
+  test(`${name}: an action held by two sources is let go only when both are`, () => {
+    const page = openPage(read());
+    page.tick();
+    page.send("keydown", "ArrowLeft", "ArrowLeft"); page.send("keydown", "a", "KeyA");
+    page.tick();
+    page.send("keyup", "a", "KeyA"); page.tick();
+    assert.equal(page.game.keys.left, true, "Left Arrow still holds it");
+    page.button("left", "pointerdown"); page.send("keyup", "ArrowLeft", "ArrowLeft"); page.tick();
+    assert.equal(page.game.keys.left, true, "the turn button still holds it");
+    page.button("left", "pointerup"); page.button("left", "pointerleave");
+    assert.equal(page.game.keys.left, false);
+  });
+
+  test(`${name}: a pad button pressed without a pointer is one tap`, () => {
+    const page = openPage(read());
+    page.tick();
+    // a screen reader or Enter on a focused button sends a click with detail 0: Fire starts the game
+    page.button("space", "click", { detail: 0 });
+    page.tick();
+    assert.equal(page.game.state, "start");
+    // a finger's tap sends its own click (detail 1) after the pointer events: that click presses nothing more
+    page.tick(); page.tick();
+    page.button("up", "pointerdown"); page.button("up", "pointerup"); page.button("up", "click");
+    assert.equal(page.game.keys.up, true, "held until the next frame");
+    page.tick();
+    assert.equal(page.game.keys.up, false);
   });
 
   test(`${name}: a stopped frame loop says how to go on`, () => {

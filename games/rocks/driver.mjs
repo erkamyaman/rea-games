@@ -58,7 +58,8 @@ function install({ seed, visualSeed, T0, KEYCODES, COSMETIC_LINES }) {
   window.requestAnimationFrame = (cb) => { queue.push(cb); return queue.length; };
   window.cancelAnimationFrame = () => {};
   // an error thrown by a key handler (unpausing runs a frame inside the keydown handler) lands here
-  window.addEventListener("error", (e) => { errors.push(String(e.message)); });
+  // (e.message is the formatted "Uncaught TypeError: ..." line; the exception's own message matches the frame catch below)
+  window.addEventListener("error", (e) => { errors.push(String(e.error?.message ?? e.message)); });
 
   // sound does nothing (SFX is muted by default anyway; this keeps "m" from loading audio)
   HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };

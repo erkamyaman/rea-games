@@ -127,7 +127,10 @@ export function analyze(trace, inputs) {
     if (c.games) c.maxLevel = Math.max(c.maxLevel, s.level);
     // rocks broken, by size: a rock that is gone was hit; its three pieces are the next size down
     const sizes = (t) => t.rocks.reduce((m, k) => { m[k[3] === 6 ? 0 : k[3] === 2 ? 1 : 2]++; return m; }, [0, 0, 0]);
-    if (s.fsm !== "start" && p.level === s.level) {
+    // not across a new game's reset (it replaces every rock): the step that runs `start`, or one where a game began and
+    // both frame loops ran it
+    const reset = p.fsm === "start" || (p.fsm === "waiting" && s.fsm !== "waiting" && s.fsm !== "start");
+    if (!reset && p.level === s.level) {
       const a = sizes(p), b = sizes(s);
       const big = Math.max(0, a[0] - b[0]), mid = Math.max(0, a[1] + 3 * big - b[1]), small = Math.max(0, a[2] + 3 * mid - b[2]);
       c.rocksHit[6] += big; c.rocksHit[2] += mid; c.rocksHit.small += small;
@@ -211,6 +214,8 @@ export async function record({ only, log = () => {} } = {}) {
     const { tape, inputs: inp, trace } = res;
     for (const [k, v] of Object.entries(res.callers)) callers[k] = (callers[k] || 0) + v;
     fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify({ game: "rocks", name: c.name, seed: c.seed, clock0: T0, tape, inputs: inp, trace }));
+    // the packed copy of this case is now stale (verify would read both); cases not recorded this run keep theirs
+    fs.rmSync(path.join(outDir, `${c.name}.json.gz`), { force: true });
     const a = analyze(trace, inp);
     frames += trace.length; inputs += inp.length;
     log(`${c.name.padEnd(16)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(5)} ${JSON.stringify(a)}`);

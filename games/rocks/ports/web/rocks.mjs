@@ -536,7 +536,7 @@ export class Rocks {
       this.paused = !this.paused;
       if (!this.paused) {
         this.last = this.now();
-        try { this.loop(); } catch { this.errors++; }
+        try { this.loop(); } catch (e) { if (e && e.tapeOverrun) throw e; this.errors++; }
       }
     }
   }
@@ -551,7 +551,7 @@ export class Rocks {
     const n = this.loops;
     this.loops = 0;
     for (let i = 0; i < n; i++) {
-      try { this.loop(); } catch { this.errors++; }
+      try { this.loop(); } catch (e) { if (e && e.tapeOverrun) throw e; this.errors++; }
     }
   }
   snapshot() {
