@@ -126,6 +126,29 @@ a reveal with a flood fill, a flag) with no console errors. Gaps: the original's
 saved high scores are not recorded, and there is no Godot or Bevy port yet. The game is called "mines" because
 Minesweeper is a trademark; see `NOTICE`.
 
+## Rocks (space rocks)
+
+| Game | Port | Cases | Inputs | Result |
+|---|---|---|---|---|
+| Rocks | web (JS) | 12 | 44,100 | all identical, exact comparison |
+
+Recorded from the unmodified original (MIT) with a fake clock and `requestAnimationFrame`, the play stream of
+`Math.random` taped and the two cosmetic callers (exhaust flicker, explosion lines) on their own stream: replaying every
+case with two other cosmetic seeds gave 24 of 24 identical tapes and traces. The 12 cases: 26 games, 15 game overs, 56
+ship deaths, 4 waves cleared, 57 / 157 / 409 big, middle and small rocks broken, 30 saucer appearances (9 shot down,
+248 saucer shots), frame times from 8 to 100 ms plus stalls of up to 400 ms, 11 stops and 10 resumes (2 double resumes,
+which leave two frame loops running). One case catches the original's crash (the ship hit twice in one look throws and
+stops the frame loop, and the canvas keeps the ship's transform for every later hit test) and restarts it with pause
+and resume. Breaking the thrust constant, the saucer's tie branch and the shot's start offset made 10, 7 and 10 of 12
+cases fail; using Node's own `Math.sin` and `Math.cos` (Chrome's are correctly rounded, Node's are not) made 7 of 12
+fail, and dropping the leftover transform 1 of 12. Measured on Windows (Node 24, Chromium 159 from Playwright).
+
+The play page (`docs/play/rocks.html`) has its own art (rocks, ship, saucer, explosions) and touch buttons; it was
+opened from `file://` and played in headless Chromium (12 s of turning, thrust and fire, pause and resume, and a phone
+width start with the Fire button) with no console errors. Gaps: the saucer hit while testing an old outline, two errors
+in one page, touch controls of the original and any canvas size other than 780 x 540 are not recorded, and there is no
+Godot or Bevy port yet. The game is called "rocks" because Asteroids is a trademark; see `NOTICE`.
+
 ## Gaps (read before quoting any number)
 
 - **Coverage is what the cases hit.** Dino: only 7 crashes into the flying obstacle, none while speed-dropping; no
@@ -136,7 +159,7 @@ Minesweeper is a trademark; see `NOTICE`.
 - The Dino and Canvas Bird originals are small copies of open-source projects (see `NOTICE`), not the commercial games.
 - Dino's first key press starts a second update chain in the original (two updates per frame); the port reproduces it.
   It was found by comparing, and is written up in `games/dino/GAME.md`.
-- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles and Mines have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
+- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles, Mines and Rocks have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
   headless and fed key presses without errors; nobody has looked at it on screen. Godot 4.4.1 was downloaded from the
   official release and checked against the published SHA-512 before use. Breaking the GDScript port (spawn odds, win
   threshold) made 16 and 3 of 19 cases pass, so the check bites there too.

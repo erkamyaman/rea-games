@@ -1,0 +1,19 @@
+{
+  "name": "rocks",
+  "title": "Rocks",
+  "original": {
+    "repo": "dmcinnes/HTML5-Asteroids",
+    "license": "MIT",
+    "path": "originals/rocks"
+  },
+  "record": "record.mjs",
+  "ports": {
+    "web": {
+      "cmd": [
+        "node",
+        "ports/web/run.mjs"
+      ],
+      "play": "ports/web/index.html"
+    }
+  }
+}

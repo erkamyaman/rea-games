@@ -1,0 +1,575 @@
+// Rocks: the rules of the space rocks game, as pure logic. No DOM, no real clock, no Math.random: the caller hands
+// in `rng` (a function returning [0,1)) and calls step(input) once per input. The game keeps its own clock and its own
+// queue of pending frames, because pausing stops the frame loop and unpausing runs a frame straight away.
+// Written from games/rocks/GAME.md (what the original does, observed and read), not copied.
+
+export const T0 = 1000000; // the recording's clock starts here (ms)
+export const W = 780; // the play field, px
+export const H = 540;
+export const CELL = 60; // side of one collision-grid cell, px
+export const COLS = Math.round(W / CELL); // 13
+export const ROWS = Math.round(H / CELL); // 9
+export const KEY = { space: 32, left: 37, up: 38, right: 39, down: 40, f: 70, g: 71, h: 72, m: 77, p: 80 };
+const NAMES = Object.fromEntries(Object.entries(KEY).map(([k, v]) => [v, k]));
+
+// hit outlines, as flat [x0, y0, x1, y1, ...] lists in each body's own units (rocks are scaled up 6x at first)
+export const SHIP_SHAPE = [-5, 4, 0, -12, 5, 4];
+export const ROCK_SHAPE = [-10, 0, -5, 7, -3, 4, 1, 10, 5, 4, 10, 0, 5, -6, 2, -10, -4, -10, -4, -5];
+export const SAUCER_SHAPE = [-20, 0, -12, -4, 12, -4, 20, 0, 12, 4, -12, 4, -20, 0, 20, 0];
+
+export const TICK_MS = 30; // one unit of `delta` (speeds are px per 30 ms)
+export const SHOT_LIFE = 50; // in delta units
+export const SHOT_SPEED = 6;
+export const SHIP_TURN = 6; // degrees per delta unit
+export const SHIP_THRUST = 0.5;
+export const SHIP_MAX_SPEED = 8;
+export const SHIP_DRAG = 0.95; // applied once per frame while faster than SHIP_MAX_SPEED
+export const SHIP_RELOAD = 10;
+export const SAUCER_RELOAD = 22;
+export const SAUCER_SPEED = 1.5;
+export const ROCK_START_SCALE = 6;
+export const MAX_ROCKS_PER_LEVEL = 12;
+
+const f32 = Math.fround;
+
+// --- sine and cosine, correctly rounded. The recording's browser returns the double nearest the true value; Node's
+// Math.sin and Math.cos are off by one unit in the last place for about 1 angle in 30 (GAME.md, "Quirks"), and that
+// is enough to move a ship. So the angle is reduced by pi/2 kept in three exact parts, and the series is summed in
+// double-double arithmetic (about 106 bits), then rounded once.
+const SPLIT = 134217729; // 2^27 + 1
+function prod(a, b) { // a * b as hi + lo, exactly
+  const p = a * b;
+  let t = SPLIT * a; const ah = t - (t - a), al = a - ah;
+  t = SPLIT * b; const bh = t - (t - b), bl = b - bh;
+  return [p, ((ah * bh - p) + ah * bl + al * bh) + al * bl];
+}
+function sum(ah, al, bh, bl) { // (ah + al) + (bh + bl), double-double
+  const s = ah + bh, v = s - ah, e = (ah - (s - v)) + (bh - v) + al + bl;
+  const h = s + e;
+  return [h, e - (h - s)];
+}
+function mul(ah, al, bh, bl) {
+  const [p, e] = prod(ah, bh);
+  const lo = e + (ah * bl + al * bh);
+  const h = p + lo;
+  return [h, lo - (h - p)];
+}
+function div(ah, al, b) { // (ah + al) / b
+  const q = ah / b, [p, e] = prod(q, b);
+  const r = (ah - p - e + al) / b;
+  const h = q + r;
+  return [h, r - (h - q)];
+}
+const PIO2 = [1.57079632673412561417e+00, 6.07710050630396597660e-11, 2.02226624871116645580e-21, 8.47842766036889956997e-32];
+function series(rh, rl, odd) { // sin (odd) or cos of a small r, double-double
+  const [x2h, x2l] = mul(rh, rl, rh, rl);
+  let th = odd ? rh : 1, tl = odd ? rl : 0, sh = th, sl = tl;
+  for (let k = odd ? 1 : 0; k < 40; k += 2) {
+    [th, tl] = mul(th, tl, x2h, x2l);
+    [th, tl] = div(-th, -tl, (k + 1) * (k + 2));
+    [sh, sl] = sum(sh, sl, th, tl);
+    if (Math.abs(th) < 1e-40) break;
+  }
+  return sh + sl; // the nearest double
+}
+function trig(x, wantSin) {
+  if (x === 0) return wantSin ? x : 1;
+  const k = Math.round(x / PIO2[0]);
+  // r = x - k * pi/2, each k * part exact (the first three parts carry 33 bits)
+  let [rh, rl] = sum(x, 0, -k * PIO2[0], 0);
+  [rh, rl] = sum(rh, rl, -k * PIO2[1], 0);
+  [rh, rl] = sum(rh, rl, -k * PIO2[2], 0);
+  [rh, rl] = sum(rh, rl, -k * PIO2[3], 0);
+  const q = ((k % 4) + 4) % 4;
+  const useSin = wantSin ? q % 2 === 0 : q % 2 === 1;
+  const v = series(rh, rl, useSin);
+  const neg = wantSin ? q >= 2 : q === 1 || q === 2;
+  return neg ? -v : v;
+}
+export const sin = (x) => trig(x, true);
+export const cos = (x) => trig(x, false);
+
+// --- point in outline, the way the browser's canvas answers it: the point is taken in single precision, moved into
+// the outline's own units through the inverse of the drawing transform, and tested with the non-zero rule, a point on
+// an edge counting as inside.
+function windLine(x0, y0, x1, y1, x, y, on) {
+  const dy = f32(y1 - y0);
+  let dir = 1, lo = y0, hi = y1;
+  if (y0 > y1) { lo = y1; hi = y0; dir = -1; }
+  if (y < lo || y > hi) return 0;
+  // on a horizontal edge, or exactly on the edge's first point
+  if (y0 === y1 ? (Math.min(x0, x1) <= x && x <= Math.max(x0, x1) && x !== x1) : (x === x0 && y === y0)) { on.n++; return 0; }
+  if (y === hi) return 0;
+  const cross = f32(f32(f32(x1 - x0) * f32(y - y0)) - f32(dy * f32(x - x0)));
+  if (cross === 0) {
+    if (x !== x1 || y !== y1) on.n++;
+    return 0;
+  }
+  return Math.sign(cross) === dir ? 0 : dir;
+}
+
+function outlineHas(pts, x, y) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    minX = Math.min(minX, pts[i]); maxX = Math.max(maxX, pts[i]);
+    minY = Math.min(minY, pts[i + 1]); maxY = Math.max(maxY, pts[i + 1]);
+  }
+  if (!(x >= minX && x <= maxX && y >= minY && y <= maxY)) return false;
+  const on = { n: 0 };
+  let w = 0;
+  const n = pts.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    w += windLine(pts[i * 2], pts[i * 2 + 1], pts[j * 2], pts[j * 2 + 1], x, y, on);
+  }
+  return w !== 0 || on.n > 0;
+}
+
+// the drawing transform of a body: move to (x, y), turn by rot degrees, grow by scale
+function frameOf(x, y, rot, scale) {
+  const rad = (rot * Math.PI) / 180, c = cos(rad), s = sin(rad);
+  return { a: c * scale, b: s * scale, c: -s * scale, d: c * scale, e: x, f: y };
+}
+// the canvas transform a body draws under: whatever is left on the canvas (base, see GAME.md) times its own frame
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+function under(base, m) {
+  if (base === IDENTITY) return m;
+  return {
+    a: base.a * m.a + base.c * m.b, b: base.b * m.a + base.d * m.b,
+    c: base.a * m.c + base.c * m.d, d: base.b * m.c + base.d * m.d,
+    e: base.a * m.e + base.c * m.f + base.e, f: base.b * m.e + base.d * m.f + base.f,
+  };
+}
+function inside(path, px, py) {
+  const x = f32(px), y = f32(py);
+  const m = path.m, det = m.a * m.d - m.b * m.c;
+  const ix = m.d / det, iy = -m.b / det, jx = -m.c / det, jy = m.a / det;
+  const ex = (m.c * m.f - m.d * m.e) / det, ey = (m.b * m.e - m.a * m.f) / det;
+  return outlineHas(path.shape, f32(ix * x + jx * y + ex), f32(iy * x + jy * y + ey));
+}
+
+// --- the collision grid: each cell keeps a chain of bodies, newest first. A body knows its cell; the chain is linked
+// through `next`. The two can disagree (see GAME.md, "Quirks"): leaving a chain one is not in does nothing.
+class Cell {
+  constructor() { this.next = null; this.n = this.s = this.e = this.w = null; this.wrapX = 0; this.wrapY = 0; }
+  add(b) { b.next = this.next; this.next = b; }
+  remove(b) {
+    let r = this;
+    while (r && r.next !== b) r = r.next;
+    if (r) { r.next = b.next; b.next = null; }
+  }
+  clearOf(kinds) {
+    for (let r = this.next; r; r = r.next) if (r.on && kinds.includes(r.kind)) return false;
+    return true;
+  }
+}
+
+class Body {
+  constructor(game, kind, shape) {
+    this.g = game; this.kind = kind; this.shape = shape;
+    this.x = 0; this.y = 0; this.rot = 0; this.scale = 1;
+    this.vx = 0; this.vy = 0; this.vrot = 0; this.ax = 0; this.ay = 0;
+    this.on = false; this.gone = false; this.cell = null; this.next = null; this.pts = null;
+    this.wrapsX = true; this.wrapsY = true;
+    this.hits = []; // kinds this body looks for
+  }
+  before() {}
+  after() {}
+  hit() {}
+  move(delta) {
+    if (!this.on) return;
+    this.pts = null;
+    this.before(delta);
+    this.vx += this.ax * delta;
+    this.vy += this.ay * delta;
+    this.x += this.vx * delta;
+    this.y += this.vy * delta;
+    this.rot += this.vrot * delta;
+    if (this.rot > 360) this.rot -= 360;
+    else if (this.rot < 0) this.rot += 360;
+    this.after(delta);
+  }
+  wrap() {
+    if (this.x > W) this.x = 0; else if (this.x < 0) this.x = W;
+    if (this.y > H) this.y = 0; else if (this.y < 0) this.y = H;
+  }
+  cellAt() {
+    let gx = Math.floor(this.x / CELL), gy = Math.floor(this.y / CELL);
+    gx = gx >= COLS ? 0 : gx; gy = gy >= ROWS ? 0 : gy;
+    gx = gx < 0 ? COLS - 1 : gx; gy = gy < 0 ? ROWS - 1 : gy;
+    return this.g.grid[gx][gy];
+  }
+  place() {
+    if (!this.on) return;
+    const c = this.cellAt();
+    if (c !== this.cell) {
+      if (this.cell) this.cell.remove(this);
+      c.add(this);
+      this.cell = c;
+    }
+  }
+  outline() { return this.shape; } // what this body draws as its hit outline
+  points() {
+    if (this.pts) return this.pts;
+    const rad = (this.rot * Math.PI) / 180, s = sin(rad) * this.scale, c = cos(rad) * this.scale;
+    const out = new Array(this.shape.length);
+    for (let i = 0; i < this.shape.length; i += 2) {
+      const px = this.shape[i], py = this.shape[i + 1];
+      out[i] = ((0 + c * px) + -s * py) + this.x;
+      out[i + 1] = ((0 + s * px) + c * py) + this.y;
+    }
+    return (this.pts = out);
+  }
+  near() {
+    const c = this.cell;
+    if (!this.on || !c) return [];
+    return [c, c.n, c.s, c.e, c.w, c.n.e, c.n.w, c.s.e, c.s.w].map((k) => k.next).filter(Boolean);
+  }
+  test(heads) {
+    for (const h of heads) {
+      let r = h;
+      do { this.testOne(r); r = r.next; } while (r);
+    }
+  }
+  testOne(o) {
+    if (!o.on || o === this || !this.hits.includes(o.kind)) return;
+    const p = o.points();
+    for (let i = 0; i < p.length; i += 2) {
+      if (inside(this.g.path, p[i], p[i + 1])) { o.hit(this); this.hit(o); return; }
+    }
+  }
+  // one look for hits: only a visible body moves the canvas and draws its outline; an invisible one tests against
+  // the last outline drawn, where it was drawn. If a hit handler throws, the canvas keeps this look's transform.
+  pass(heads) {
+    const g = this.g;
+    g.ctm = this.on ? under(g.base, frameOf(this.x, this.y, this.rot, this.scale)) : g.base;
+    if (this.on) g.path = { shape: this.outline(), m: g.ctm };
+    this.test(heads);
+    g.ctm = g.base;
+  }
+  run(delta) {
+    this.move(delta);
+    this.place();
+    const heads = this.near();
+    this.pass(heads);
+    // the copies that straddle an edge of the field
+    if (this.wrapsX && this.cell && this.cell.wrapX) {
+      this.x += this.cell.wrapX; this.pass(heads); if (this.cell) this.x -= this.cell.wrapX;
+    }
+    if (this.wrapsY && this.cell && this.cell.wrapY) {
+      this.y += this.cell.wrapY; this.pass(heads); if (this.cell) this.y -= this.cell.wrapY;
+    }
+    if (this.wrapsX && this.wrapsY && this.cell && this.cell.wrapY && this.cell.wrapX) {
+      this.x += this.cell.wrapX; this.y += this.cell.wrapY; this.pass(heads);
+      if (this.cell) { this.x -= this.cell.wrapX; this.y -= this.cell.wrapY; }
+    }
+  }
+  die() {
+    this.on = false; this.gone = true;
+    if (this.cell) { this.cell.remove(this); this.cell = null; }
+  }
+  clear() {
+    if (this.hits.length === 0) return true;
+    const c = this.cell ?? this.cellAt();
+    return [c, c.n, c.s, c.e, c.w, c.n.e, c.n.w, c.s.e, c.s.w].every((k) => k.clearOf(this.hits));
+  }
+}
+
+class Shot extends Body {
+  constructor(game, kind) { super(game, kind, null); this.time = 0; this.wrapsX = this.wrapsY = false; }
+  before(delta) {
+    if (this.on) this.time += delta;
+    if (this.time > SHOT_LIFE) { this.on = false; this.time = 0; }
+  }
+  after() { this.wrap(); }
+  points() { return [this.x, this.y]; }
+  run(delta) {
+    this.move(delta);
+    this.place();
+    // a shot draws itself as a cross and looks for nothing; its drawing never reaches a hit test (see GAME.md)
+  }
+  hit() {
+    this.time = 0; this.on = false;
+    if (!this.cell) throw new TypeError("a shot with no cell was hit");
+    this.cell.remove(this); this.cell = null;
+  }
+}
+
+class Ship extends Body {
+  constructor(game) {
+    super(game, "ship", SHIP_SHAPE);
+    this.cool = 0;
+    this.hits = ["asteroid", "bigalien", "alienbullet"];
+    this.shots = [];
+  }
+  before(delta) {
+    const k = this.g.keys;
+    this.vrot = k.left ? -SHIP_TURN : k.right ? SHIP_TURN : 0;
+    if (k.up) {
+      const rad = ((this.rot - 90) * Math.PI) / 180;
+      this.ax = SHIP_THRUST * cos(rad); this.ay = SHIP_THRUST * sin(rad);
+      this.flame = true;
+    } else { this.ax = 0; this.ay = 0; this.flame = false; }
+    if (this.cool > 0) this.cool -= delta;
+    if (k.space && this.cool <= 0) {
+      this.cool = SHIP_RELOAD;
+      const b = this.shots.find((s) => !s.on);
+      if (b) {
+        const rad = ((this.rot - 90) * Math.PI) / 180, ux = cos(rad), uy = sin(rad);
+        b.x = this.x + ux * 4; b.y = this.y + uy * 4;
+        b.vx = SHOT_SPEED * ux + this.vx; b.vy = SHOT_SPEED * uy + this.vy;
+        b.on = true;
+      }
+    }
+    if (Math.sqrt(this.vx * this.vx + this.vy * this.vy) > SHIP_MAX_SPEED) { this.vx *= SHIP_DRAG; this.vy *= SHIP_DRAG; }
+  }
+  after() { this.wrap(); }
+  hit(o) {
+    this.g.boom(o.x, o.y);
+    this.g.state = "player_died";
+    this.on = false;
+    if (!this.cell) throw new TypeError("the ship was hit twice in one look"); // the original stops its frame loop here
+    this.cell.remove(this); this.cell = null;
+    this.g.lives--;
+  }
+}
+
+class Saucer extends Body {
+  constructor(game) {
+    super(game, "bigalien", SAUCER_SHAPE);
+    this.hits = ["asteroid", "ship", "bullet"];
+    this.wrapsX = false;
+    this.cool = 0;
+    this.shots = [];
+  }
+  reset() {
+    const rng = this.g.rng;
+    if (rng() < 0.5) { this.x = -20; this.vx = SAUCER_SPEED; } else { this.x = W + 20; this.vx = -SAUCER_SPEED; }
+    this.y = rng() * H;
+  }
+  before(delta) {
+    const c = this.cell;
+    if (c == null) return;
+    const up = (c.n.next ? 1 : 0) + (c.n.e.next ? 1 : 0) + (c.n.w.next ? 1 : 0);
+    const down = (c.s.next ? 1 : 0) + (c.s.e.next ? 1 : 0) + (c.s.w.next ? 1 : 0);
+    if (up > down) this.vy = 1;
+    else if (up < down) this.vy = -1;
+    else if (this.g.rng() < 0.01) this.vy = -this.vy;
+    this.cool -= delta;
+    if (this.cool <= 0) {
+      this.cool = SAUCER_RELOAD;
+      const b = this.shots.find((s) => !s.on);
+      if (b) {
+        const rad = 2 * Math.PI * this.g.rng();
+        b.x = this.x; b.y = this.y;
+        b.vx = SHOT_SPEED * cos(rad); b.vy = SHOT_SPEED * sin(rad);
+        b.on = true;
+      }
+    }
+  }
+  after() {
+    if (this.y > H) this.y = 0; else if (this.y < 0) this.y = H;
+    if ((this.vx > 0 && this.x > W + 20) || (this.vx < 0 && this.x < -20)) { this.on = false; this.reset(); }
+  }
+  hit(o) {
+    if (o.kind === "bullet") this.g.score += 200;
+    this.g.boom(o.x, o.y);
+    this.on = false;
+    this.reset();
+  }
+}
+
+class Rock extends Body {
+  constructor(game) {
+    super(game, "asteroid", ROCK_SHAPE.slice());
+    this.on = true;
+    this.scale = ROCK_START_SCALE;
+    this.hits = ["ship", "bullet", "bigalien", "alienbullet"];
+  }
+  after() { this.wrap(); }
+  copy() {
+    const r = Object.assign(Object.create(Rock.prototype), this);
+    r.shape = this.shape.slice(); r.hits = this.hits.slice(); if (this.pts) r.pts = this.pts.slice();
+    return r;
+  }
+  hit(o) {
+    const g = this.g;
+    if (o.kind === "bullet") g.score += 120 / this.scale;
+    this.scale /= 3;
+    if (this.scale > 0.5) {
+      for (let i = 0; i < 3; i++) {
+        const r = this.copy();
+        r.vx = g.rng() * 6 - 3;
+        r.vy = g.rng() * 6 - 3;
+        if (g.rng() > 0.5) r.shape.reverse();
+        r.vrot = g.rng() * 2 - 1;
+        r.move(r.scale * 3);
+        g.bodies.push(r);
+      }
+    }
+    g.boom(o.x, o.y);
+    this.die();
+  }
+}
+
+class Boom extends Body {
+  constructor(game, x, y) { super(game, "explosion", null); this.x = x; this.y = y; this.on = true; this.wrapsX = this.wrapsY = false; }
+  before(delta) {
+    if (this.on) this.scale += delta;
+    if (this.scale > 8) this.die();
+  }
+  run(delta) { this.move(delta); this.place(); }
+}
+
+export class Rocks {
+  constructor({ rng, clock0 = T0 }) {
+    this.rng = rng;
+    this.t = clock0;
+    this.keys = Object.fromEntries(Object.keys(KEY).map((k) => [k, false]));
+    this.score = 0; this.lives = 0; this.level = 5;
+    this.state = "boot"; this.timer = null; this.alienAt = null;
+    this.paused = false; this.loops = 0; this.errors = 0;
+    this.path = null; // the outline the last visible body drew (the canvas keeps it between bodies)
+    this.base = IDENTITY; // the canvas transform outside any body's look; an error inside a look leaves that look's
+    this.ctm = IDENTITY;  // transform behind for good (GAME.md, "Quirks")
+    // the grid, linked at its edges the other way round
+    this.grid = Array.from({ length: COLS }, () => Array.from({ length: ROWS }, () => new Cell()));
+    for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) {
+      const c = this.grid[i][j];
+      c.n = this.grid[i][j === 0 ? ROWS - 1 : j - 1]; c.s = this.grid[i][j === ROWS - 1 ? 0 : j + 1];
+      c.w = this.grid[i === 0 ? COLS - 1 : i - 1][j]; c.e = this.grid[i === COLS - 1 ? 0 : i + 1][j];
+    }
+    for (let i = 0; i < COLS; i++) { this.grid[i][0].wrapY = H; this.grid[i][ROWS - 1].wrapY = -H; }
+    for (let j = 0; j < ROWS; j++) { this.grid[0][j].wrapX = W; this.grid[COLS - 1][j].wrapX = -W; }
+    // bodies, in the order they run: ship, its 10 shots, the saucer's 3 shots, the saucer, then rocks and blasts
+    this.ship = new Ship(this);
+    this.ship.x = W / 2; this.ship.y = H / 2;
+    this.bodies = [this.ship];
+    for (let i = 0; i < 10; i++) { const s = new Shot(this, "bullet"); this.ship.shots.push(s); this.bodies.push(s); }
+    this.alien = new Saucer(this);
+    this.alien.reset();
+    for (let i = 0; i < 3; i++) { const s = new Shot(this, "alienbullet"); this.alien.shots.push(s); this.bodies.push(s); }
+    this.bodies.push(this.alien);
+    this.last = this.now();
+    this.loop(); // the first frame runs as the page loads
+  }
+  now() { return Math.floor(this.t); }
+  boom(x, y) { this.bodies.push(new Boom(this, x, y)); }
+  spawnRocks(count) {
+    if (!count) count = this.level;
+    for (let i = 0; i < count; i++) {
+      const r = new Rock(this);
+      r.x = this.rng() * W; r.y = this.rng() * H;
+      while (!r.clear()) { r.x = this.rng() * W; r.y = this.rng() * H; }
+      r.vx = this.rng() * 4 - 2; r.vy = this.rng() * 4 - 2;
+      if (this.rng() > 0.5) r.shape.reverse();
+      r.vrot = this.rng() * 2 - 1;
+      this.bodies.push(r);
+    }
+  }
+  think() {
+    const now = this.now();
+    switch (this.state) {
+      case "boot": this.spawnRocks(5); this.state = "waiting"; break;
+      case "waiting":
+        if (this.keys.space) { this.keys.space = false; this.state = "start"; }
+        break;
+      case "start":
+        for (const b of this.bodies) {
+          if (b.kind === "asteroid") b.die();
+          else if (b.kind === "bullet" || b.kind === "bigalien") b.on = false;
+        }
+        this.score = 0; this.lives = 2; this.level = 2;
+        this.spawnRocks();
+        this.alienAt = now + 30000 + 30000 * this.rng();
+        this.state = "spawn_ship";
+        break;
+      case "spawn_ship": {
+        const s = this.ship;
+        s.x = W / 2; s.y = H / 2;
+        if (s.clear()) { s.rot = 0; s.vx = 0; s.vy = 0; s.on = true; this.state = "run"; }
+        break;
+      }
+      case "run":
+        if (!this.bodies.some((b) => b.kind === "asteroid")) this.state = "new_level";
+        if (!this.alien.on && now > this.alienAt) { this.alien.on = true; this.alienAt = now + 30000 * this.rng(); }
+        break;
+      case "new_level":
+        if (this.timer == null) this.timer = now;
+        if (now - this.timer > 1000) {
+          this.timer = null;
+          this.level = Math.min(this.level + 1, MAX_ROCKS_PER_LEVEL);
+          this.spawnRocks();
+          this.state = "run";
+        }
+        break;
+      case "player_died":
+        if (this.lives < 0) this.state = "end_game";
+        else {
+          if (this.timer == null) this.timer = now;
+          if (now - this.timer > 1000) { this.timer = null; this.state = "spawn_ship"; }
+        }
+        break;
+      case "end_game":
+        if (this.timer == null) this.timer = now;
+        if (now - this.timer > 5000) { this.timer = null; this.state = "waiting"; }
+        break;
+    }
+  }
+  // one frame of the original's loop; it can throw (see GAME.md), which ends the loop
+  loop() {
+    this.think();
+    const now = this.now(), delta = (now - this.last) / TICK_MS;
+    this.last = now;
+    for (let i = 0; i < this.bodies.length; i++) {
+      const b = this.bodies[i];
+      try { b.run(delta); } catch (e) { this.base = this.ctm; throw e; }
+      if (b.gone) { b.gone = false; this.bodies.splice(i, 1); i--; }
+    }
+    if (!this.paused) this.loops++;
+  }
+  keyDown(code) {
+    const k = NAMES[code];
+    if (k === undefined) return;
+    this.keys[k] = true;
+    if (k === "p") {
+      this.paused = !this.paused;
+      if (!this.paused) {
+        this.last = this.now();
+        try { this.loop(); } catch { this.errors++; }
+      }
+    }
+  }
+  keyUp(code) {
+    const k = NAMES[code];
+    if (k !== undefined) this.keys[k] = false;
+  }
+  // one input: key events (`+name` down, `-name` up), then the clock moves by dt and each pending frame runs once
+  step({ dt, keys = [] }) {
+    for (const k of keys) (k[0] === "+" ? this.keyDown : this.keyUp).call(this, KEY[k.slice(1)]);
+    this.t += dt;
+    const n = this.loops;
+    this.loops = 0;
+    for (let i = 0; i < n; i++) {
+      try { this.loop(); } catch { this.errors++; }
+    }
+  }
+  snapshot() {
+    const shot = (b) => (b.on ? [b.x, b.y, b.time] : null);
+    const rocks = [], booms = [];
+    for (const b of this.bodies) {
+      if (b.kind === "asteroid") rocks.push([b.x, b.y, b.rot, b.scale, b.shape[0] === -10 ? 0 : 1, b.on ? 1 : 0]);
+      else if (b.kind === "explosion") booms.push([b.x, b.y, b.scale]);
+    }
+    const s = this.ship, a = this.alien;
+    return {
+      fsm: this.state, timer: this.timer, score: this.score, lives: this.lives, level: this.level,
+      alienAt: this.alienAt, loops: this.loops, errors: this.errors,
+      ship: { on: s.on, x: s.x, y: s.y, rot: s.rot, vx: s.vx, vy: s.vy, cool: s.cool },
+      shots: s.shots.map(shot),
+      alien: { on: a.on, x: a.x, y: a.y, vx: a.vx, vy: a.vy, cool: a.cool },
+      alienShots: a.shots.map(shot),
+      rocks, booms,
+    };
+  }
+}

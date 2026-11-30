@@ -31,8 +31,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-555" alt="MIT license">
-  <img src="https://img.shields.io/badge/games-7-2563EB" alt="7 games">
-  <img src="https://img.shields.io/badge/recorded%20inputs-668%2C189-E2862A" alt="668,189 recorded inputs">
+  <img src="https://img.shields.io/badge/games-8-2563EB" alt="8 games">
+  <img src="https://img.shields.io/badge/recorded%20inputs-712%2C289-E2862A" alt="712,289 recorded inputs">
   <img src="https://img.shields.io/badge/runs%20in-Claude%20Code%20·%20Codex-6E40C9" alt="Runs in Claude Code and Codex">
 </p>
 
@@ -56,6 +56,7 @@ Each is written from a behavior spec (`GAME.md`), draws its own art, and passes 
 | Bricks (brick breaking) | [jakesgordon/javascript-breakout](https://github.com/jakesgordon/javascript-breakout), MIT | [play it](https://erkamyaman.github.io/rea-games/play/bricks.html) | 37 cases, 209,600 inputs: web port |
 | Paddles (two-paddle ball game) | [jakesgordon/javascript-pong](https://github.com/jakesgordon/javascript-pong), MIT | [play it](https://erkamyaman.github.io/rea-games/play/paddles.html) | 19 cases, 198,300 inputs: web port |
 | Mines (mine-finding grid) | [Joeynoh/HTML5-Minesweeper](https://github.com/Joeynoh/HTML5-Minesweeper), MIT | [play it](https://erkamyaman.github.io/rea-games/play/mines.html) | 14 cases, 628 inputs: web port |
+| Rocks (space rocks) | [dmcinnes/HTML5-Asteroids](https://github.com/dmcinnes/HTML5-Asteroids), MIT | [play it](https://erkamyaman.github.io/rea-games/play/rocks.html) | 12 cases, 44,100 inputs: web port |
 
 ## How it works
 
@@ -92,6 +93,7 @@ summary
   dino / bevy          => 29/29 cases identical, 63000 inputs, 63029 recorded states
   mines / web          => 14/14 cases identical, 628 inputs, 642 recorded states
   paddles / web        => 19/19 cases identical, 198300 inputs, 198319 recorded states
+  rocks / web          => 12/12 cases identical, 44100 inputs, 44112 recorded states
 ```
 
 A check that cannot fail proves nothing, so each port was also broken on purpose (a constant, a collision offset, a timing gate, a spawn-gap factor): `verify` failed each time, for example 5 of 30 Canvas Bird cases pass with the 30 fps gate changed, 3 of 19 for 2048 with the spawn odds changed from 0.9 to 0.8.

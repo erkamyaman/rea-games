@@ -107,3 +107,13 @@ broken. Wrap the parse in `loadGame` and report the path relative to the reposit
 when several files can fail the same way, name the one that failed.
 
 **A landmark wrapper changed the layout of the page inside it.** A semantic `<main>` must stay in the accessibility tree, so avoid `display: contents` on the landmark. Use a real flex layout, let the page grow and scroll when its contents need more height, and set fixed-size game wrappers to `flex: 0 0 auto` so headings do not distort the canvas.
+
+**Node's `Math.sin` is not the browser's.** Chrome returns the correctly rounded sine and cosine; Node's are one unit in
+the last place off for about 1 angle in 30 (434,412 angles compared, Chrome 159 against Node 24). The first Rocks port
+used `Math.sin` and `Math.cos` and 10 of 13 cases failed at the ship's speed by that one unit. A port of a browser game
+that turns angles computes its own correctly rounded sine and cosine (`games/rocks/ports/web/rocks.mjs`); the same goes
+for `Math.atan2`, which differed too. Check a math function against the browser before trusting it in a port.
+
+**An error inside a canvas `save` leaves its transform behind.** When a game throws between `save()` and `restore()`,
+every later drawing and `isPointInPath` call runs under the leftover transform. Rocks does that when its ship is hit
+twice in one frame, and the port has to carry the leftover transform to match what the original finds afterwards.
