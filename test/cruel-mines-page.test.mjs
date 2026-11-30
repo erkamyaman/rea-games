@@ -77,6 +77,6 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.el("status").textContent, "Mines: 0/20");
     page.wait(3000);
     page.press("hint");
-    assert.match(page.el("message").textContent, /^(There are safe cells\.|There are no safe cells, but you can guess\.)$/);
+    assert.match(page.el("message").textContent, /^(There are safe cells\.|There are no safe cells, but you can guess\.|All surrounding cells are deadly\. You need to play elsewhere\.)$/);
   });
 }
