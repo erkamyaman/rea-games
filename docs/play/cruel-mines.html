@@ -378,7 +378,8 @@ function addOutside(s, map, count, ex, rng) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++)
     if (s.labels[y][x] === null && s.facts.index[y][x] === null && !(ex && ex[0] === x && ex[1] === y)) list.push([x, y]);
   shuffle(list, rng);
-  for (let i = 0; i < count; i++) { const [x, y] = list[i]; map[y][x] = true; }
+  // count never exceeds the list for a layout that fits; the bound only matters after a difference (run.mjs)
+  for (let i = 0; i < count && i < list.length; i++) { const [x, y] = list[i]; map[y][x] = true; }
 }
 
 // the whole mine map for one reveal: the layout's boundary mines, then the rest placed outside from the tape
@@ -477,9 +478,11 @@ function step(s, { dt, action }, env) {
   s.asked = [];
   if (action) {
     const { type, x, y } = action;
-    if (type === "reveal") reveal(s, x, y, false, env);
-    else if (type === "flag") flag(s, x, y);
-    else if (type === "chord") chord(s, x, y, env);
+    // a cell action off the board does nothing (the original has no cell there to click)
+    const on = x >= 0 && x < s.w && y >= 0 && y < s.h;
+    if (type === "reveal" && on) reveal(s, x, y, false, env);
+    else if (type === "flag" && on) flag(s, x, y);
+    else if (type === "chord" && on) chord(s, x, y, env);
     else if (type === "undo") undo(s);
     else if (type === "hint") hint(s);
     else if (type === "new") newBoard(s, action);
@@ -636,18 +639,25 @@ const { PRESETS, createState, step, snapshot } = __mod0;
       set(live, s.hint ? `${s.status}. ${s.hint}` : s.status);
     }
 
+    // the cell under the pointer, or null on the canvas's edge pixels (a scaled canvas can round to -1 or w)
     const cellAt = (e) => {
       const r = canvas.getBoundingClientRect();
-      return [Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL)];
+      const x = Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), y = Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL);
+      return x >= 0 && x < state.w && y >= 0 && y < state.h ? [x, y] : null;
     };
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("mousedown", (e) => {
-      const [x, y] = cellAt(e);
-      if (e.button === 1) { e.preventDefault(); act({ type: "chord", x, y }); }
-      else if (e.button === 2) { e.preventDefault(); act({ type: "flag", x, y }); }
+      if (e.button === 1 || e.button === 2) e.preventDefault();
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      if (e.button === 1) act({ type: "chord", x, y });
+      else if (e.button === 2) act({ type: "flag", x, y });
     });
     canvas.addEventListener("click", (e) => {
-      const [x, y] = cellAt(e);
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
       const s = snapshot(state);
       if (s.labels[y][x] !== ".") act({ type: "chord", x, y });
       else act({ type: flagMode ? "flag" : "reveal", x, y });

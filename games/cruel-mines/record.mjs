@@ -188,6 +188,7 @@ export async function record({ only, log = () => {} } = {}) {
   for (const c of cases) {
     const { tape, shapes, inputs: inp, trace } = await runCase({ seed: c.seed, player: c.make() });
     fs.writeFileSync(path.join(outDir, `${c.name}.json`), JSON.stringify({ game: "cruel-mines", name: c.name, seed: c.seed, clock0: T0, tape, shapes, inputs: inp, trace }));
+    fs.rmSync(path.join(outDir, `${c.name}.json.gz`), { force: true }); // the packed copy is stale now; never keep both
     frames += trace.length; inputs += inp.length;
     const a = analyze(trace, inp);
     log(`${c.name.padEnd(18)} steps ${String(inp.length).padStart(4)} randoms ${String(tape.length).padStart(5)} layouts ${String(shapes.length).padStart(4)} boards ${a.boards} won ${a.wins} lost ${a.losses} undos ${a.undos} chords ${a.chords} hints ${a.hints} forced guesses ${a.forcedGuesses} outside safe ${a.outsideSafe} asks ${JSON.stringify(a.asks)}`);

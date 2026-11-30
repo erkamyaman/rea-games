@@ -26,7 +26,7 @@ object after every step. Only its inputs are replaced:
   with the same arguments and returns the same object; it only writes down which question was asked and which
   boundary cells hold mines in the answer. These go to `shapes`.
 - **Input.** Real DOM events on the cell elements: reveal is `mousedown`, `mouseup` and `click` with the left button;
-  flag is `mousedown` and `mouseup` with the right button; chord is `mousedown` and `mouseup` with the middle button.
+  flag is `mousedown` and `mouseup` with the right button, then `contextmenu` (which the page cancels); chord is `mousedown` and `mouseup` with the middle button.
   Undo and Hint click their buttons (a disabled Undo does nothing). A new board types width, height and mines into the
   form (a `change` event each, as when a person leaves a field) and clicks New game. The four checkboxes (debug, allow
   guessing anywhere, safe mode, countdown) stay off.

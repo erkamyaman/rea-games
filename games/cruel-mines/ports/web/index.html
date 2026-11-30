@@ -198,18 +198,25 @@ import { PRESETS, createState, step, snapshot } from "./cruel.mjs";
       set(live, s.hint ? `${s.status}. ${s.hint}` : s.status);
     }
 
+    // the cell under the pointer, or null on the canvas's edge pixels (a scaled canvas can round to -1 or w)
     const cellAt = (e) => {
       const r = canvas.getBoundingClientRect();
-      return [Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL)];
+      const x = Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), y = Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL);
+      return x >= 0 && x < state.w && y >= 0 && y < state.h ? [x, y] : null;
     };
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("mousedown", (e) => {
-      const [x, y] = cellAt(e);
-      if (e.button === 1) { e.preventDefault(); act({ type: "chord", x, y }); }
-      else if (e.button === 2) { e.preventDefault(); act({ type: "flag", x, y }); }
+      if (e.button === 1 || e.button === 2) e.preventDefault();
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      if (e.button === 1) act({ type: "chord", x, y });
+      else if (e.button === 2) act({ type: "flag", x, y });
     });
     canvas.addEventListener("click", (e) => {
-      const [x, y] = cellAt(e);
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
       const s = snapshot(state);
       if (s.labels[y][x] !== ".") act({ type: "chord", x, y });
       else act({ type: flagMode ? "flag" : "reveal", x, y });

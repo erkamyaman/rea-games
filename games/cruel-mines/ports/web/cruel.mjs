@@ -78,7 +78,8 @@ function addOutside(s, map, count, ex, rng) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++)
     if (s.labels[y][x] === null && s.facts.index[y][x] === null && !(ex && ex[0] === x && ex[1] === y)) list.push([x, y]);
   shuffle(list, rng);
-  for (let i = 0; i < count; i++) { const [x, y] = list[i]; map[y][x] = true; }
+  // count never exceeds the list for a layout that fits; the bound only matters after a difference (run.mjs)
+  for (let i = 0; i < count && i < list.length; i++) { const [x, y] = list[i]; map[y][x] = true; }
 }
 
 // the whole mine map for one reveal: the layout's boundary mines, then the rest placed outside from the tape
@@ -177,9 +178,11 @@ export function step(s, { dt, action }, env) {
   s.asked = [];
   if (action) {
     const { type, x, y } = action;
-    if (type === "reveal") reveal(s, x, y, false, env);
-    else if (type === "flag") flag(s, x, y);
-    else if (type === "chord") chord(s, x, y, env);
+    // a cell action off the board does nothing (the original has no cell there to click)
+    const on = x >= 0 && x < s.w && y >= 0 && y < s.h;
+    if (type === "reveal" && on) reveal(s, x, y, false, env);
+    else if (type === "flag" && on) flag(s, x, y);
+    else if (type === "chord" && on) chord(s, x, y, env);
     else if (type === "undo") undo(s);
     else if (type === "hint") hint(s);
     else if (type === "new") newBoard(s, action);
