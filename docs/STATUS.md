@@ -126,6 +126,27 @@ a reveal with a flood fill, a flag) with no console errors. Gaps: the original's
 saved high scores are not recorded, and there is no Godot or Bevy port yet. The game is called "mines" because
 Minesweeper is a trademark; see `NOTICE`.
 
+## Snake
+
+| Game | Port | Cases | Inputs | Result |
+|---|---|---|---|---|
+| Snake | web (JS) | 21 | 134,800 | all identical, exact comparison |
+
+Recorded from the unmodified original (MIT) with a fake clock that runs its `setTimeout` move chain, every food
+placement taped (two numbers per try, retried while the cell is taken), real key presses that go where the focus is,
+and the page pinned to a desktop (no touch, so no doubled speeds) with every network request blocked. Six window sizes
+give boards from 7 x 6 to 61 x 32 cells: 425 games, 1,824 meals, 279 deaths in the wall and 124 in the snake, 3 boards
+filled and won (one in Medium, two in Rush), the longest snake 221, every mode, Rush down to its 30 ms floor, 66 high
+score messages closed with Space, Enter, Escape and the OK button, 71 pauses, 163 mode choices, 8 games whose food
+landed under the snake at the start, 279 late steps of 40 to 500 ms. Breaking the growth per meal (5 to 4), Enter on
+the high score message (not clicking OK) and the food search's row range (one row short) made 20, 15 and 21 of 21 cases
+fail. Measured on Windows (Node 24, Chromium from Playwright 1.65.1).
+
+The play page (`docs/play/snake.html`) draws its own board, snake and food; it was opened from `file://` in headless
+Chromium and played (Easy, two meals, a pause, a crash into the wall, the new-best message closed with Escape and a new
+game started with Enter) with no console errors. The demo GIF shows 117 of 117 frames identical (700 of 700 steps).
+Gaps: window resizing, hiding the page and touch are not recorded, and there is no Godot or Bevy port yet.
+
 ## Gaps (read before quoting any number)
 
 - **Coverage is what the cases hit.** Dino: only 7 crashes into the flying obstacle, none while speed-dropping; no
@@ -136,7 +157,7 @@ Minesweeper is a trademark; see `NOTICE`.
 - The Dino and Canvas Bird originals are small copies of open-source projects (see `NOTICE`), not the commercial games.
 - Dino's first key press starts a second update chain in the original (two updates per frame); the port reproduces it.
   It was found by comparing, and is written up in `games/dino/GAME.md`.
-- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles and Mines have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
+- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Bricks, Paddles, Mines and Snake have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
   headless and fed key presses without errors; nobody has looked at it on screen. Godot 4.4.1 was downloaded from the
   official release and checked against the published SHA-512 before use. Breaking the GDScript port (spawn odds, win
   threshold) made 16 and 3 of 19 cases pass, so the check bites there too.

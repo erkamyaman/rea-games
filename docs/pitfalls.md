@@ -107,3 +107,8 @@ broken. Wrap the parse in `loadGame` and report the path relative to the reposit
 when several files can fail the same way, name the one that failed.
 
 **A landmark wrapper changed the layout of the page inside it.** A semantic `<main>` must stay in the accessibility tree, so avoid `display: contents` on the landmark. Use a real flex layout, let the page grow and scroll when its contents need more height, and set fixed-size game wrappers to `flex: 0 0 auto` so headings do not distort the canvas.
+
+**A key event made in the page skips what the browser does with a real key.** Snake's high score message focuses its
+OK button; a real Enter clicks that button on key down (closing the message) and then plays again on key up, while a
+`KeyboardEvent` sent with `dispatchEvent` closed the message only. Record with real key presses (Playwright's
+`page.keyboard`) when the page has focusable buttons or links, so focus and default actions are part of the recording.

@@ -18,6 +18,11 @@ They stay under their own licences, and each folder keeps its licence file:
                           and contributors, MIT                       https://github.com/jakesgordon/javascript-pong
   originals/mines         HTML5-Minesweeper, (c) 2013 Joey van Ommen,
                           MIT                                         https://github.com/Joeynoh/HTML5-Minesweeper
+  originals/snake         JavaScript-Snake, (c) Patrick Gillespie, MIT https://github.com/patorjk/JavaScript-Snake
+                          Its src/css/tuicss folder holds TuiCss, (c) 2019 Vinicius Reif Biavatti, MIT
+                          (src/css/tuicss/LICENSE.md). The DOS fonts that come with TuiCss (src/css/tuicss/fonts)
+                          are left out because they carry no licence; the page falls back to a system font.
+                          package-lock.json, .all-contributorsrc and a Thumbs.db file are left out too.
   games/mines/vendor      jQuery 1.8.3, (c) 2012 jQuery Foundation, MIT https://jquery.com
 
 The rebuilds in games/*/ports are written from the behavior specs in games/*/GAME.md. They use none of the originals'

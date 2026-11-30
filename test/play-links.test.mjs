@@ -22,7 +22,7 @@ function pagesOf(game) {
 }
 
 // The element each page plays in (the one its pointer and touch listeners are on, or that holds them).
-const area = { "2048": "board", blocks: "court", bricks: "court", "canvas-bird": "wrap", dino: "wrap", mines: "start-screen", paddles: "court" };
+const area = { "2048": "board", blocks: "court", bricks: "court", "canvas-bird": "wrap", dino: "wrap", mines: "start-screen", paddles: "court", snake: "court" };
 const played = listGames(root).filter((g) => loadGame(root, g).meta.ports.web?.play);
 
 test("every game with a play page is checked", () => {
@@ -68,7 +68,7 @@ function keyListeners(html, marker) {
   };
 }
 
-for (const [game, marker] of [["canvas-bird", "createBird"], ["bricks", "new Bricks"]]) {
+for (const [game, marker] of [["canvas-bird", "createBird"], ["bricks", "new Bricks"], ["snake", "new Snake"]]) {
   for (const [name, read] of Object.entries(pagesOf(game))) {
     test(`${name}: Enter on the focused link follows the link, Enter elsewhere still plays`, () => {
       const press = keyListeners(read(), marker);

@@ -5,7 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 d, out, lt, rt, unit = sys.argv[1:6]
 labels = json.load(open(os.path.join(d, "labels.json")))
 def font(sz, bold=False):
-    for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]:
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    # DejaVu where Linux keeps it, then where Windows keeps installed fonts (without it the captions lose ✓ and ·)
+    for p in ["/usr/share/fonts/truetype/dejavu/" + name, os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", name)]:
         if os.path.exists(p): return ImageFont.truetype(p, sz)
     return ImageFont.load_default()
 BG = (20, 22, 28)
