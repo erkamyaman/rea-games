@@ -75,15 +75,18 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.shown(), false);
   });
 
-  test(`${name}: a key let go before any frame ran still counts once`, () => {
+  test(`${name}: a key let go before any frame ran still counts for one frame`, () => {
     const page = openPage(read());
     page.tick();
-    // down and up between two frames, like a quick tap on the Fire button
+    // down and up between two frames, like a quick tap on the Fire button: it starts the game
     page.send("keydown", " "); page.send("keyup", " ");
     page.tick();
     assert.equal(page.game.state, "start");
+    // a quick tap of a turn key: held through the next frame, let go right after it
+    page.send("keydown", "ArrowLeft"); page.send("keyup", "ArrowLeft");
+    assert.equal(page.game.keys.left, true);
     page.tick();
-    assert.equal(page.game.keys.space, false);
+    assert.equal(page.game.keys.left, false);
   });
 
   test(`${name}: a stopped frame loop says how to go on`, () => {

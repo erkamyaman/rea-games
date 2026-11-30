@@ -54,11 +54,11 @@ function install({ seed, visualSeed, T0, KEYCODES, COSMETIC_LINES }) {
 
   // the frame queue: game.js picks requestAnimationFrame when it starts, so this must be in place first
   let queue = [];
-  let errors = 0, lastError = null;
+  const errors = []; // messages of the errors a frame or a key handler threw, in order
   window.requestAnimationFrame = (cb) => { queue.push(cb); return queue.length; };
   window.cancelAnimationFrame = () => {};
   // an error thrown by a key handler (unpausing runs a frame inside the keydown handler) lands here
-  window.addEventListener("error", (e) => { errors++; lastError = String(e.message); });
+  window.addEventListener("error", (e) => { errors.push(String(e.message)); });
 
   // sound does nothing (SFX is muted by default anyway; this keeps "m" from loading audio)
   HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
@@ -75,7 +75,7 @@ function install({ seed, visualSeed, T0, KEYCODES, COSMETIC_LINES }) {
     }
     return {
       fsm: G.FSM.state, timer: G.FSM.timer ?? null, score: G.score, lives: G.lives, level: G.totalAsteroids,
-      alienAt: G.nextBigAlienTime, loops: queue.length, errors,
+      alienAt: G.nextBigAlienTime, loops: queue.length, errors: errors.length,
       ship: { on: s.visible, x: s.x, y: s.y, rot: s.rot, vx: s.vel.x, vy: s.vel.y, cool: s.bulletCounter },
       shots: s.bullets.map(shot),
       alien: { on: a.visible, x: a.x, y: a.y, vx: a.vel.x, vy: a.vel.y, cool: a.bulletCounter },
@@ -98,13 +98,13 @@ function install({ seed, visualSeed, T0, KEYCODES, COSMETIC_LINES }) {
       const run = queue;
       queue = [];
       for (const cb of run) {
-        try { cb(); } catch (e) { errors++; lastError = String(e && e.message); }
+        try { cb(); } catch (e) { errors.push(String(e && e.message)); }
       }
       return state();
     },
     tape: () => tape.slice(),
     callers: () => ({ ...callers }),
-    lastError: () => lastError,
+    errors: () => errors.slice(),
   };
 }
 
@@ -125,6 +125,8 @@ export async function openOriginal({ seed = 1, visualSeed, headless = true } = {
     await page.waitForFunction(() => window.__rocks.ready(), null, { timeout: 10000 });
     const size = await page.evaluate(() => [window.Game.canvasWidth, window.Game.canvasHeight]);
     if (size[0] !== 780 || size[1] !== 540) throw new Error(`canvas is ${size}, the recording assumes 780 x 540`);
+    const early = await page.evaluate(() => window.__rocks.errors());
+    if (early.length) throw new Error("the original threw while loading: " + early.join(" | "));
     initial = await page.evaluate(() => window.__rocks.state()); // the state the page's start-up leaves
   } catch (e) { await browser.close(); throw e; }
   return {
@@ -134,7 +136,7 @@ export async function openOriginal({ seed = 1, visualSeed, headless = true } = {
     shot: (file) => page.screenshot({ path: file }),
     tape: () => page.evaluate(() => window.__rocks.tape()),
     callers: () => page.evaluate(() => window.__rocks.callers()),
-    lastError: () => page.evaluate(() => window.__rocks.lastError()),
+    errors: () => page.evaluate(() => window.__rocks.errors()),
     close: () => browser.close(),
   };
 }

@@ -203,7 +203,7 @@ import { Rocks, KEY, W, H } from "./rocks.mjs";
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => release(k));
   }
   // a key let go while the page is in the background never arrives: let go of all of them
-  const letGo = () => { for (const k of [KEY.left, KEY.right, KEY.up, KEY.space]) game.keyUp(k); };
+  const letGo = () => { later.clear(); for (const k of [KEY.left, KEY.right, KEY.up, KEY.space]) game.keyUp(k); };
   window.addEventListener("blur", letGo);
 
   // ---- clock: the rules keep their own clock; the screen only moves it on

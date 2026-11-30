@@ -19,6 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const DT = 1000 / 60;
 const DTS = [8, DT, 20, 33, 50, 100];
 const FW = 780, FH = 540; // the field, as the pilots know it
+export const KNOWN_ERROR = "Cannot read properties of null (reading 'leave')";
 
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const wrapd = (d, span) => ((((d + span / 2) % span) + span) % span) - span / 2;
@@ -132,7 +133,8 @@ export function analyze(trace, inputs) {
       c.rocksHit[6] += big; c.rocksHit[2] += mid; c.rocksHit.small += small;
     }
     if (!p.alien.on && s.alien.on) c.saucers++;
-    if (p.alien.on && !s.alien.on && s.score - p.score >= 200) c.saucerDown++;
+    // hit (not gone off the side: it was well inside the field) and 200 points for it
+    if (p.alien.on && !s.alien.on && p.alien.x > 40 && p.alien.x < FW - 40 && s.score - p.score >= 200) c.saucerDown++;
     c.saucerShots += s.alienShots.filter((x, i) => x && !p.alienShots[i]).length;
     c.maxShots = Math.max(c.maxShots, s.shots.filter(Boolean).length);
     if (p.ship.on && s.ship.on && (Math.abs(s.ship.x - p.ship.x) > FW / 2 || Math.abs(s.ship.y - p.ship.y) > FH / 2)) c.wraps++;
@@ -159,6 +161,11 @@ export async function runCase({ seed, player, visualSeed }) {
       inputs.push(inp);
       trace.push(st);
     }
+    // the only error the original is known to throw is the ship hit twice in one look (GAME.md, "Quirks"); anything
+    // else could come from the driver's own fakes, so it is not recorded as the game's behavior
+    const errors = await g.errors();
+    const other = errors.filter((m) => m !== KNOWN_ERROR);
+    if (other.length) throw new Error("the original threw something other than the known ship crash: " + other.join(" | "));
     return { tape: await g.tape(), inputs, trace, callers: await g.callers() };
   } finally { await g.close(); }
 }
