@@ -135,10 +135,10 @@ Minesweeper is a trademark; see `NOTICE`.
 Recorded from the unmodified original (MIT) with a fake clock that runs its `setTimeout` move chain, every food
 placement taped (two numbers per try, retried while the cell is taken), real key presses that go where the focus is,
 and the page pinned to a desktop (no touch, so no doubled speeds) with every network request blocked. Six window sizes
-give boards from 7 x 6 to 61 x 32 cells: 425 games, 1,824 meals, 279 deaths in the wall and 124 in the snake, 3 boards
+give boards from 7 x 6 to 61 x 32 cells: 425 games, 1,832 meals, 279 deaths in the wall and 124 in the snake, 3 boards
 filled and won (one in Medium, two in Rush), the longest snake 221, every mode, Rush down to its 30 ms floor, 66 high
 score messages closed with Space, Enter, Escape and the OK button, 71 pauses, 163 mode choices, 8 games whose food
-landed under the snake at the start, 279 late steps of 40 to 500 ms. Breaking the growth per meal (5 to 4), Enter on
+landed under the snake at the start, 279 late steps of 40 to 495 ms. Breaking the growth per meal (5 to 4), Enter on
 the high score message (not clicking OK) and the food search's row range (one row short) made 20, 15 and 21 of 21 cases
 fail. Measured on Windows (Node 24, Chromium from Playwright 1.65.1).
 

@@ -102,11 +102,17 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
   const $ = (id) => document.getElementById(id);
   const set = (id, v) => { const el = $(id), s = String(v); if (el.textContent !== s) el.textContent = s; };
   const game = new Snake({ rng, viewport: VIEW, clock0: TAPE ? 1000000 : Math.floor(performance.now()) });
+  // the best length is kept between visits, as the original keeps its high score (not in a replayed demo)
+  let saved = 0;
+  if (!TAPE) try { saved = Math.max(0, Math.floor(+localStorage.getItem("rea-snake-best") || 0)); game.best = saved; game.shown[1] = saved; } catch {}
+  const keep = () => { if (TAPE || game.best === saved) return; saved = game.best; try { localStorage.setItem("rea-snake-best", String(saved)); } catch {} };
 
   const speed = $("speed");
   speed.addEventListener("change", () => { game.setMode(speed.value); speed.blur(); });
 
   // ---- drawing: rounded cells on a faint grid, a brighter head, a round meal
+  // the snake stays dead in the rules until the next game starts; it is drawn dead only until "play again"
+  const lost = () => game.dead && game.board !== READY;
   function cell(r, c, inset, rad) {
     ctx.beginPath(); ctx.roundRect((c - 1) * S + inset, (r - 1) * S + inset, S - 2 * inset, S - 2 * inset, rad); ctx.fill();
   }
@@ -124,14 +130,15 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
     for (let i = body.length - 1; i >= 0; i--) {
       const [r, c] = body[i];
       if (r < 1 || c < 1 || r > rows || c > cols) continue; // not on the board yet, or the head in the wall
-      ctx.fillStyle = i === 0 ? (game.dead ? "#ff5a5a" : "#4fd1e8") : i % 2 ? "#2fa8bd" : "#38b6cb";
+      ctx.fillStyle = i === 0 ? (lost() ? "#ff5a5a" : "#4fd1e8") : i % 2 ? "#2fa8bd" : "#38b6cb";
       cell(r, c, i === 0 ? 1 : 2, 5);
     }
-    if (game.dead) {
+    if (lost()) {
       const [r, c] = body[0];
       ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 3;
       ctx.strokeRect(Math.max(0, Math.min(cols - 1, c - 1)) * S + 1.5, Math.max(0, Math.min(rows - 1, r - 1)) * S + 1.5, S - 3, S - 3);
     }
+    keep();
     set("len", body.length); set("best", Math.max(game.best, game.shown[1])); set("mode", game.mode);
     overlay();
   }
@@ -168,8 +175,9 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
     w: "w", W: "w", a: "a", A: "a", s: "s", S: "s", d: "d", D: "d", " ": "Space", Enter: "Enter", Escape: "Escape" };
   // Ctrl and Cmd shortcuts belong to the browser; any other single key is a key the game does not know
   const nameOf = (e) => (e.ctrlKey || e.metaKey || e.altKey ? null : NAMES[e.key] ?? (e.key.length === 1 ? "x" : null));
-  // Space and Enter on a focused link, button or list belong to it (a Tab user follows "All games" or presses Play)
-  const own = (e) => (e.key === " " || e.key === "Enter") && ["A", "BUTTON", "SELECT"].includes(e.target?.tagName);
+  // keys on the focused speed list, and Space and Enter on a focused link or button, belong to it (a Tab user picks a
+  // speed, follows "All games" or presses Play)
+  const own = (e) => e.target?.tagName === "SELECT" || ((e.key === " " || e.key === "Enter") && ["A", "BUTTON"].includes(e.target?.tagName));
   document.addEventListener("keydown", (e) => {
     const k = nameOf(e);
     if (!k || own(e)) return;
@@ -209,7 +217,8 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
     snapshot: () => game.snapshot(),
     tapeUsed: () => used,
   };
-  document.addEventListener("visibilitychange", () => { last = null; });
+  // like the original, a game pauses when the page is hidden
+  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board === PLAYING && !game.paused) game.setPaused(true); });
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = "1";
 })();

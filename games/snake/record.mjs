@@ -212,12 +212,12 @@ export function analyze(trace, inputs) {
     if (inp.late) c.lateSteps++;
     if (inp.mode !== undefined) c.modeChanges++;
     if (p.board !== 2 && s.board === 2) c.games++;
-    if (s.length > p.length && s.board === 2) c.meals += (s.length - p.length) / 5;
     c.maxLength = Math.max(c.maxLength, s.length);
     if (s.board === 2) c.minSpeed = Math.min(c.minSpeed, s.speed);
     if (!p.paused && s.paused) c.pauses++;
     // a game ends when the high score message or a dialog appears; it was won when the board filled up as it ate
     const ended = p.board === 2 && p.alert === null && p.dialog === null && (s.alert !== null || s.dialog !== null);
+    if (s.length > p.length && (s.board === 2 || ended)) c.meals += (s.length - p.length) / 5;
     if (ended) {
       if (s.length > p.length && s.grid.every((row) => !/[.*]/.test(row))) c.wins++;
       else if (inWall(s)) c.deathsWall++; else c.deathsSelf++;

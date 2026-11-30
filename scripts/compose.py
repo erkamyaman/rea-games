@@ -6,8 +6,10 @@ d, out, lt, rt, unit = sys.argv[1:6]
 labels = json.load(open(os.path.join(d, "labels.json")))
 def font(sz, bold=False):
     name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    # DejaVu where Linux keeps it, then where Windows keeps installed fonts (without it the captions lose ✓ and ·)
-    for p in ["/usr/share/fonts/truetype/dejavu/" + name, os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", name)]:
+    # DejaVu where Linux keeps it, then where Windows keeps fonts installed for everyone or for one user (without it
+    # the captions lose ✓ and ·)
+    for p in ["/usr/share/fonts/truetype/dejavu/" + name, os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", name),
+              os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts", name)]:
         if os.path.exists(p): return ImageFont.truetype(p, sz)
     return ImageFont.load_default()
 BG = (20, 22, 28)

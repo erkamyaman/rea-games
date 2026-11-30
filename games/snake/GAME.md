@@ -66,12 +66,12 @@ Numbers are compared exactly (`lib/compare.mjs`).
 
 | | |
 |---|---|
-| board | from the window `W x H`: `w = W - 20`, `C = (w - 40 - w mod 20) / 20` columns; `h = H - 20`, `R = (h - 60 - h mod 20) / 20` rows (at most 250 each). 200 x 200 gives 7 x 6, 800 x 600 gives 37 x 26 |
+| board | from the window `W x H`: `w = W - 20`, `C = (w - 40 - w mod 20) / 20` columns; `h = H - 20`, `R = (h - 60 - h mod 20) / 20` rows (the field is also capped at 250 x 20 px less the edge, which only windows over 5,000 px reach). 200 x 200 gives 7 x 6, 800 x 600 gives 37 x 26 |
 | start | the head at row 2, column 2, length 1 |
 | speeds (ms per move) | Easy 100, Medium 75, Hard 50, Impossible 25, Rush 110; **80 before any mode is chosen or any game is lost** |
 | growth | 5 parts per meal |
 | Rush | each meal takes 5 ms off while the speed is above 30, so it stops at 30 |
-| food search | gives up after 20,000 tries (that is how a full board is won) |
+| food search | gives up on its 20,001st try (that is how a full board is won) |
 | key codes | left 37 / A 65, up 38 / W 87, right 39 / D 68, down 40 / S 83, Space 32, Enter 13, Escape 27 |
 | focus timer | 10 ms after a mode is chosen |
 
@@ -80,8 +80,8 @@ Numbers are compared exactly (`lib/compare.mjs`).
 Two numbers per try when food is placed: `row = floor(random() * (R + 1)) + 1`, then
 `col = floor(random() * (C + 1)) + 1`. The ranges reach one past the board, into the bottom and right walls. A try is
 repeated while the cell is not free (wall, snake or old food), so the count per meal depends on the snake. The first
-try is always made (the search starts at the wall corner). After 20,000 failed tries (40,000 numbers) it gives up
-without looking at the 20,000th try's cell. Food is placed when the page loads, at every "play again", and at every
+try is always made (the search starts at the wall corner). The count goes up after each try and the search gives up once it
+is over 20,000, so the 20,001st try (numbers 40,001 and 40,002) is drawn but its cell is never looked at. Food is placed when the page loads, at every "play again", and at every
 meal. A port that draws once per meal fails on `tapeUsed`.
 
 Nothing else draws a number: the theme list (it would put a random number in a style sheet's URL) is never used.
@@ -179,7 +179,7 @@ when a game starts. The last move is "right" at load.
 - Unpausing with Space turns the snake to "none" unless it was going right, and while a turn is still waiting it also
   replaces the queued direction with "none". The snake goes on in its last direction. Any other key that is not a
   direction does the same while playing.
-- The game is won when food cannot be placed, which on a full board means 40,000 numbers are drawn after the last
+- The game is won when food cannot be placed, which on a full board means 40,002 numbers are drawn after the last
   meal.
 - The parts that leave the snake at "play again" are never reused (the original concatenates them into a list it
   throws away); new parts are made as needed. Nothing in the state shows this.
@@ -203,7 +203,7 @@ states, created by `rea-games record snake` (cases are stored gzipped, 2.4 MB):
 | | |
 |---|---|
 | windows (board in cells) | 200 x 200 (7 x 6), 240 x 240 (9 x 8), 517 x 433 (22 x 17, both sizes leave a remainder), 640 x 480 (29 x 20), 800 x 600 (37 x 26), 1280 x 720 (61 x 32) |
-| games / meals | 425 / 1,824 |
+| games / meals | 425 / 1,832 |
 | games lost in the wall / in the snake / won | 279 / 124 / 3 (one in Medium on 7 x 6, two in Rush on 9 x 8; one shows "you win", two go straight on with Enter) |
 | longest snake | 221 |
 | speeds while playing | every mode; Rush down to 30; the 80 ms start; a Rush win's 30 ms carried into the next game |
@@ -222,6 +222,6 @@ cases failed), Enter on the high score message not clicking OK (15 of 21), the f
 
 ## Not covered
 
-- The food search giving up while free cells are left (20,000 misses in a row): only full boards gave up.
+- The food search giving up while free cells are left (20,001 misses in a row): only full boards gave up.
 - The 10 ms focus timer firing while the high score message is open, which would let Space pause a dead snake.
 - Resizing the window, hiding the page, touch and the on-screen pad (see "Not modelled").

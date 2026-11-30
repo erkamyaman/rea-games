@@ -16,7 +16,8 @@ const pages = {
   "docs/play/snake.html": () => fs.readFileSync(path.join(root, "docs/play/snake.html"), "utf8"),
 };
 
-function openPage(html) {
+// store: a stand-in for localStorage (null: no storage at all, as in a page that may not use it)
+function openPage(html, store = null) {
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("new Snake"));
   const elements = new Map();
   const el = (id) => {
@@ -27,29 +28,39 @@ function openPage(html) {
         classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) },
         addEventListener: (type, fn) => { listeners[type] = fn; },
         blur() {},
-        getContext: () => new Proxy({}, { get: () => () => {} }),
+        // the drawing context remembers every colour the last frame filled or stroked with
+        getContext: () => new Proxy({}, { get: (_, k) => (/Style$/.test(k) ? undefined : () => {}), set: (_, k, v) => { if (/Style$/.test(k)) fills.add(v); return true; } }),
       });
     }
     return elements.get(id);
   };
-  const listeners = {};
+  const listeners = {}, fills = new Set();
   let frame = null, now = 0;
   const document = {
     getElementById: el,
     querySelectorAll: () => [],
     documentElement: { dataset: {} },
+    hidden: false,
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
   };
   vm.runInNewContext(script, {
     document, window: { devicePixelRatio: 1 }, Math,
+    ...(store ? { localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } } : {}),
     performance: { now: () => now },
     requestAnimationFrame: (fn) => { frame = fn; },
   });
-  const tick = (ms = 16) => { now += ms; frame(now); };
-  const send = (type, key) => { const e = { key, repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} }; for (const fn of listeners[type]) fn(e); };
+  const tick = (ms = 16) => { fills.clear(); now += ms; frame(now); };
+  // one key event; returns whether the page blocked the browser's own handling of it
+  const send = (type, key, tagName = "BODY") => {
+    let prevented = false;
+    const e = { key, repeat: false, ctrlKey: false, metaKey: false, altKey: false, target: { tagName }, preventDefault() { prevented = true; } };
+    for (const fn of listeners[type]) fn(e);
+    return prevented;
+  };
+  const hide = () => { document.hidden = true; for (const fn of listeners.visibilitychange) fn(); };
   const press = (key) => { send("keydown", key); send("keyup", key); tick(); };
   tick(); tick();
-  return { el, tick, press, msgOff: () => el("msg").classList.contains("off"), live: () => el("live").textContent, text: (id) => el(id).textContent };
+  return { el, tick, press, send, hide, fills, msgOff: () => el("msg").classList.contains("off"), live: () => el("live").textContent, text: (id) => el(id).textContent };
 }
 
 for (const [name, load] of Object.entries(pages)) {
@@ -95,5 +106,46 @@ for (const [name, load] of Object.entries(pages)) {
     speed.listeners.change();
     p.tick();
     assert.equal(p.text("mode"), "Rush");
+  });
+
+  test(`${name}: after "play again" the new snake is not drawn dead`, () => {
+    const p = openPage(load());
+    p.press(" ");
+    p.press("ArrowUp");
+    for (let i = 0; i < 20; i++) p.tick(16);
+    assert.ok(p.fills.has("#ff5a5a"), "the crashed head is marked red");
+    p.press("Escape");
+    p.press("Enter");
+    p.tick();
+    assert.equal(p.live(), "Press an arrow key to start.");
+    assert.ok(!p.fills.has("#ff5a5a"), "the new snake is drawn alive");
+    assert.ok(p.fills.has("#4fd1e8"));
+  });
+
+  test(`${name}: the best length is kept between visits`, () => {
+    const store = {};
+    const p = openPage(load(), store);
+    p.press(" ");
+    p.press("ArrowUp");
+    for (let i = 0; i < 20; i++) p.tick(16);
+    assert.equal(store["rea-snake-best"], "1");
+    store["rea-snake-best"] = "7";
+    const q = openPage(load(), store);
+    assert.equal(q.text("best"), "7");
+    q.press(" ");
+    q.press("ArrowUp");
+    for (let i = 0; i < 20; i++) q.tick(16);
+    assert.equal(q.text("msgtitle"), "Game over", "a length of 1 does not beat 7, so no new-best message");
+  });
+
+  test(`${name}: hiding the page pauses a game, and the arrow keys are left to a focused speed list`, () => {
+    const p = openPage(load());
+    p.press(" ");
+    p.press("ArrowDown");
+    p.hide();
+    p.tick();
+    assert.equal(p.text("msgtitle"), "Paused");
+    assert.equal(p.send("keydown", "ArrowDown", "SELECT"), false);
+    assert.equal(p.send("keydown", "ArrowDown", "BODY"), true);
   });
 }
