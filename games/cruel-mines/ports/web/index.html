@@ -84,8 +84,19 @@
       middle-click or click a number to open around it. After a loss, Undo takes the move back.</p>
   </main>
 
+  <script>
+// A browser will not load ./cruel.mjs for a page opened straight from disk (file://), so the board would stay empty.
+// The game marks the page ready; if it never did, say what to open instead. The bundled page inlines the rules and is
+// always ready by now.
+addEventListener("load", () => {
+  if (document.documentElement.dataset.ready) return;
+  document.getElementById("status").textContent = "Open docs/play/cruel-mines.html";
+  document.getElementById("message").textContent = "This page loads cruel.mjs, which browsers block for a file opened from disk. docs/play/cruel-mines.html is the same game in one file, or serve this folder over http.";
+});
+  </script>
   <script type="module">
 import { PRESETS, createState, step, snapshot } from "./cruel.mjs";
+    document.documentElement.dataset.ready = "1";
 
     const CELL = 30;
     const INK = { 1: "#5fb3ff", 2: "#7ed37a", 3: "#ff7f6b", 4: "#b48cff", 5: "#ffb35c", 6: "#4fd6d0", 7: "#f2f2f2", 8: "#9aa7ad" };
