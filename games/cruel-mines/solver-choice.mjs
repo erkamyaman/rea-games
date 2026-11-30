@@ -98,7 +98,7 @@ function loadOriginal(random) {
 
 function part2(cases) {
   let tape = [], ti = 0;
-  const o = loadOriginal(() => tape[ti++]);
+  let o; // a fresh vm per case, so the solver's heap (it never frees its answers) does not grow over the corpus
   const r = { questions: 0, matchRecorded: 0, again: 0, reversed: 0, renumbered: 0, small: 0, safeFirstForward: 0, safeFirstBackward: 0 };
   const raw = (numVars, clauses) => {
     const text = [`p cnf ${numVars} ${clauses.length}`, ...clauses.map((cl) => cl.join(" ") + " 0")].join("\n");
@@ -110,7 +110,7 @@ function part2(cases) {
   };
   const NAMES = { anySafeShape: "safe", anyDangerousShape: "mine", anyShapeWithOneEmpty: "outsideEmpty", anyShapeWithRemaining: "outsideMine" };
   let expect = [];
-  for (const [name] of Object.entries(NAMES)) {
+  const wrap = () => { for (const [name] of Object.entries(NAMES)) {
     const orig = o.Solver.prototype[name];
     o.Solver.prototype[name] = function (...args) {
       // the formula of this question: the solver's clauses plus the one the question adds
@@ -153,9 +153,11 @@ function part2(cases) {
       } else { r.again++; r.reversed++; r.renumbered++; }
       return shape;
     };
-  }
+  } };
   for (const c of cases) {
     tape = c.tape; ti = 0; expect = c.shapes.slice();
+    o = loadOriginal(() => tape[ti++]);
+    wrap();
     let g = new o.Game(10, 10, 20);
     g.refresh = () => {};
     for (const { action: a } of c.inputs) {

@@ -165,6 +165,26 @@ export function fits(a, labels, ask, x, y, cells) {
   return true;
 }
 
+// Reads recorded layouts back in order (the runner and the play page's replay hook share it). Each one is used only
+// if it answers the question this port asked and fits the board by this port's rules; otherwise the port goes on with
+// a layout of its own (picked with a fixed generator, not from the tape) and says so in the traced question, so a wrong
+// rule shows up as a trace difference instead of a crash. `labels()` gives the board's current labels.
+export function recordedLayouts(shapes, labels) {
+  let used = 0;
+  const own = (ask, facts, x, y, note) => ({ cells: facts.pick(ask, x, y, () => 0) ?? [], note });
+  return {
+    used: () => used,
+    layout(ask, facts, x, y) {
+      const rec = shapes[used];
+      if (!rec) return own(ask, facts, x, y, "no recorded layout left");
+      used++;
+      if (rec.ask !== ask) return own(ask, facts, x, y, null); // the traced question already differs
+      if (!fits(facts, labels(), ask, x, y, rec.mines)) return own(ask, facts, x, y, "the recorded layout does not fit this board");
+      return { cells: rec.mines, note: null };
+    },
+  };
+}
+
 function pick(a, groups, full, groupOf, posIn, ask, x, y, rng) {
   const { lo, hi, fix } = question(a, ask, x, y);
   const runs = groups.map((g, gi) => counts(g, fix && groupOf[fix[0]] === gi ? [posIn[fix[0]], fix[1]] : null));

@@ -26,13 +26,15 @@ const news = c.inputs.map((i, n) => (i.action?.type === "new" ? n : -1)).filter(
 const first = news[BOARD];
 const last = news[BOARD + 1] ?? c.inputs.length;
 
-// serves the port's folder only: a path that resolves outside it is a 404
+// serves the port's folder only, on this machine only: a path that does not decode is a 400, one outside the folder a 404
 const serve = (dir) => new Promise((res) => {
   const s = http.createServer((q, r) => {
-    const f = path.resolve(dir, q.url === "/" ? "index.html" : "." + decodeURIComponent(q.url.split("?")[0]));
+    let f;
+    try { f = path.resolve(dir, q.url === "/" ? "index.html" : "." + decodeURIComponent(q.url.split("?")[0])); }
+    catch { r.statusCode = 400; r.end(); return; }
     if (!f.startsWith(dir + path.sep)) { r.statusCode = 404; r.end(); return; }
     try { r.setHeader("content-type", f.endsWith(".html") ? "text/html" : "text/javascript"); r.end(fs.readFileSync(f)); } catch { r.statusCode = 404; r.end(); }
-  }).listen(0, () => res(s));
+  }).listen(0, "127.0.0.1", () => res(s));
 });
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -44,7 +46,7 @@ try {
   browser = await pw.chromium.launch();
   const right = await browser.newPage({ viewport: { width: 520, height: 720 }, deviceScaleFactor: 1 });
   await right.addInitScript((rec) => { window.__case = rec; }, { tape: c.tape, shapes: c.shapes });
-  await right.goto(`http://localhost:${sPort.address().port}/`);
+  await right.goto(`http://127.0.0.1:${sPort.address().port}/`);
   await right.waitForFunction(() => window.__rea);
 
   const labels = [];

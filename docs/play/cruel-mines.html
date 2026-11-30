@@ -264,6 +264,26 @@ function fits(a, labels, ask, x, y, cells) {
   return true;
 }
 
+// Reads recorded layouts back in order (the runner and the play page's replay hook share it). Each one is used only
+// if it answers the question this port asked and fits the board by this port's rules; otherwise the port goes on with
+// a layout of its own (picked with a fixed generator, not from the tape) and says so in the traced question, so a wrong
+// rule shows up as a trace difference instead of a crash. `labels()` gives the board's current labels.
+function recordedLayouts(shapes, labels) {
+  let used = 0;
+  const own = (ask, facts, x, y, note) => ({ cells: facts.pick(ask, x, y, () => 0) ?? [], note });
+  return {
+    used: () => used,
+    layout(ask, facts, x, y) {
+      const rec = shapes[used];
+      if (!rec) return own(ask, facts, x, y, "no recorded layout left");
+      used++;
+      if (rec.ask !== ask) return own(ask, facts, x, y, null); // the traced question already differs
+      if (!fits(facts, labels(), ask, x, y, rec.mines)) return own(ask, facts, x, y, "the recorded layout does not fit this board");
+      return { cells: rec.mines, note: null };
+    },
+  };
+}
+
 function pick(a, groups, full, groupOf, posIn, ask, x, y, rng) {
   const { lo, hi, fix } = question(a, ask, x, y);
   const runs = groups.map((g, gi) => counts(g, fix && groupOf[fix[0]] === gi ? [posIn[fix[0]], fix[1]] : null));
@@ -306,7 +326,7 @@ function pick(a, groups, full, groupOf, posIn, ask, x, y, rng) {
   return out;
 }
 
-return { neighbors, analyze, question, fits };
+return { neighbors, analyze, question, fits, recordedLayouts };
 })();
 const __mod0 = (() => {
 // Cruel mines rules, written from games/cruel-mines/GAME.md. Pure logic: no DOM, no clock of its own.
@@ -538,6 +558,7 @@ return { START, PRESETS, HINT_MS, MESSAGES, createState, mineMap, flood, step, s
 })();
 
 const { PRESETS, createState, step, snapshot } = __mod0;
+const { recordedLayouts } = __mod1;
     document.documentElement.dataset.ready = "1";
 
     const CELL = 30;
@@ -553,18 +574,21 @@ const { PRESETS, createState, step, snapshot } = __mod0;
 
     const state = createState();
     // the play page picks its own layout for each question; a driver that sets window.__case (a recording:
-    // { tape, shapes }) replays the original's random numbers and layouts instead
+    // { tape, shapes }) replays the original's random numbers and layouts instead, checked like the runner checks them
     const REC = window.__case && Array.isArray(window.__case.tape) ? window.__case : null;
-    let used = 0, shapesUsed = 0;
+    let used = 0;
     const env = REC
       ? { rng: () => { if (used >= REC.tape.length) throw new Error("tape used up"); return REC.tape[used++]; },
-          layout: () => ({ cells: REC.shapes[shapesUsed++].mines, note: null }) }
+          layout: recordedLayouts(Array.isArray(REC.shapes) ? REC.shapes : [], () => state.labels).layout }
       : { rng: Math.random, layout: (ask, facts, x, y) => ({ cells: facts.pick(ask, x, y, Math.random) ?? [], note: null }) };
     let size = 1, flagMode = false, last = performance.now();
+    // the time since the last action passes first, then the action at that moment: a hint pressed after a long idle
+    // spell starts its timer now instead of running out inside the same step
     const act = (action) => {
-      const now = performance.now();
-      step(state, { dt: Math.round(now - last), action }, env);
+      const now = performance.now(), dt = Math.round(now - last);
       last = now;
+      if (dt > 0) step(state, { dt, action: null }, env);
+      if (action) step(state, { dt: 0, action }, env);
       render();
     };
 

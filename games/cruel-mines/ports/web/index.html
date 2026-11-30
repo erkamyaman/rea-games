@@ -96,6 +96,7 @@ addEventListener("load", () => {
   </script>
   <script type="module">
 import { PRESETS, createState, step, snapshot } from "./cruel.mjs";
+import { recordedLayouts } from "./solver.mjs";
     document.documentElement.dataset.ready = "1";
 
     const CELL = 30;
@@ -111,18 +112,21 @@ import { PRESETS, createState, step, snapshot } from "./cruel.mjs";
 
     const state = createState();
     // the play page picks its own layout for each question; a driver that sets window.__case (a recording:
-    // { tape, shapes }) replays the original's random numbers and layouts instead
+    // { tape, shapes }) replays the original's random numbers and layouts instead, checked like the runner checks them
     const REC = window.__case && Array.isArray(window.__case.tape) ? window.__case : null;
-    let used = 0, shapesUsed = 0;
+    let used = 0;
     const env = REC
       ? { rng: () => { if (used >= REC.tape.length) throw new Error("tape used up"); return REC.tape[used++]; },
-          layout: () => ({ cells: REC.shapes[shapesUsed++].mines, note: null }) }
+          layout: recordedLayouts(Array.isArray(REC.shapes) ? REC.shapes : [], () => state.labels).layout }
       : { rng: Math.random, layout: (ask, facts, x, y) => ({ cells: facts.pick(ask, x, y, Math.random) ?? [], note: null }) };
     let size = 1, flagMode = false, last = performance.now();
+    // the time since the last action passes first, then the action at that moment: a hint pressed after a long idle
+    // spell starts its timer now instead of running out inside the same step
     const act = (action) => {
-      const now = performance.now();
-      step(state, { dt: Math.round(now - last), action }, env);
+      const now = performance.now(), dt = Math.round(now - last);
       last = now;
+      if (dt > 0) step(state, { dt, action: null }, env);
+      if (action) step(state, { dt: 0, action }, env);
       render();
     };
 
