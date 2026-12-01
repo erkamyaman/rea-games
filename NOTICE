@@ -18,6 +18,11 @@ They stay under their own licences, and each folder keeps its licence file:
                           and contributors, MIT                       https://github.com/jakesgordon/javascript-pong
   originals/mines         HTML5-Minesweeper, (c) 2013 Joey van Ommen,
                           MIT                                         https://github.com/Joeynoh/HTML5-Minesweeper
+  originals/snake         JavaScript-Snake, (c) Patrick Gillespie, MIT https://github.com/patorjk/JavaScript-Snake
+                          Its src/css/tuicss folder holds TuiCss, (c) 2019 Vinicius Reif Biavatti, MIT
+                          (src/css/tuicss/LICENSE.md). The DOS fonts that come with TuiCss (src/css/tuicss/fonts)
+                          are left out because they carry no licence; the page falls back to a system font.
+                          package-lock.json, .all-contributorsrc and a Thumbs.db file are left out too.
   games/mines/vendor      jQuery 1.8.3, (c) 2012 jQuery Foundation, MIT https://jquery.com
   originals/rocks         HTML5-Asteroids, (c) 2010 Doug McInnes, MIT https://github.com/dmcinnes/HTML5-Asteroids
                           It ships jQuery 1.4.1, (c) 2010 John Resig, MIT or GPL-2.0 (used under MIT); the typeface
@@ -25,6 +30,12 @@ They stay under their own licences, and each folder keeps its licence file:
                           (Freaky Fonts), freeware; and two sound effects from The Freesound Project:
                           39459__THE_bizniss__laser.wav by THE_bizniss, CC BY 3.0, and
                           51467__smcameron__missile_explosion.wav by smcameron, CC BY 4.0. The rebuild uses none of them.
+  originals/cruel-mines   kaboom, (c) 2019 Paweł Marczewski, MIT       https://github.com/pwmarcz/kaboom
+                          Its lib/minisat.js is MiniSat compiled to JavaScript, (c) 2003-2006 Niklas Een and
+                          Niklas Sorensson, (c) 2007-2010 Niklas Sorensson, MIT (header in the file); its
+                          lib/long-press-event.min.js is long-press-event, (c) John Doherty, MIT; lib/bootstrap.min.css
+                          is Bootstrap 4.3.1, (c) The Bootstrap Authors and Twitter, Inc., MIT. The rebuild uses
+                          none of them.
 
 The rebuilds in games/*/ports are written from the behavior specs in games/*/GAME.md. They use none of the originals'
 code, art or sound. The names 2048 and "Dino" describe the games being studied; this project is not affiliated with
@@ -35,6 +46,8 @@ draws its own art and ships its own levels; the recordings carry the original's 
 The two-paddle ball game is called "paddles" for the same reason: Pong is a trademark of its owner.
 The mine-finding game is called "mines" for the same reason: Minesweeper is a trademark of its owner.
 The space rocks game is called "rocks" for the same reason: Asteroids is a trademark of its owner.
+The mine game that places its mines as you play is called "cruel-mines": the original's name is the name of an
+existing game, and the genre's best-known name is the trademark above.
 
-The recordings (games/*/cases) are measurements of how the originals behave: input lists, random numbers and
-resulting game states.
+The recordings (games/*/cases) are measurements of how the originals behave: input lists, random numbers (and, for
+cruel-mines, the mine layouts its solver returned) and resulting game states.

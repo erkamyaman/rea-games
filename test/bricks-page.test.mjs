@@ -28,14 +28,17 @@ function openPage(html) {
   Object.assign(element("c"), { width: 448, height: 378, getContext: () => context });
   const listeners = {};
   let frame, now = 0;
-  vm.runInNewContext(script, {
+  // the page keeps its game to itself; the tests read it through `seen.game`
+  const seen = {};
+  vm.runInNewContext(script.replace("const game = new Bricks(", "const game = seen.game = new Bricks("), {
     document: {
       getElementById: element,
       documentElement: { dataset: {} },
       addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
     },
-    window: { devicePixelRatio: 1, addEventListener() {} },
+    window: { devicePixelRatio: 1, confirm: () => true, addEventListener() {} },
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
+    seen,
     performance: { now: () => now },
     requestAnimationFrame: (fn) => { frame = fn; },
   });
@@ -44,8 +47,15 @@ function openPage(html) {
     const event = { key: value, target: { tagName: "BODY" }, repeat: false, preventDefault() {} };
     for (const handler of listeners[type]) handler(event);
   };
+  // one key event of either kind; returns whether the page blocked the browser's own handling of it
+  const send = (type, value, mods = {}) => {
+    const event = { key: value, target: { tagName: "BODY" }, repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods, defaultPrevented: false };
+    event.preventDefault = () => { event.defaultPrevented = true; };
+    for (const handler of listeners[type]) handler(event);
+    return event.defaultPrevented;
+  };
   tick();
-  return { tick, key, text: (id) => element(id).textContent };
+  return { tick, key, send, game: seen.game, text: (id) => element(id).textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -73,5 +83,68 @@ for (const [name, read] of Object.entries(pages)) {
     const score = /^Score (\d+), 1 balls, level 1$/.exec(lastRunning)?.[1];
     assert.ok(score, "the game was still announcing the score on the last ball");
     assert.equal(page.text("live"), `Game over. ${score} points. Level 1 of 6. Press Space or tap to play`);
+  });
+
+  test(`${name}: Ctrl, Cmd and Alt shortcuts are left to the browser (issue #227)`, () => {
+    const page = openPage(read());
+    for (const mod of ["ctrlKey", "metaKey", "altKey"]) {
+      for (const k of ["ArrowLeft", "ArrowRight", "a", "d", " ", "Enter", "Escape", "ArrowUp", "ArrowDown"]) {
+        assert.equal(page.send("keydown", k, { [mod]: true }), false, `${mod}+${k} keydown should not be blocked`);
+      }
+    }
+    assert.equal(page.game.state, "menu", "a modified Space did not start the game");
+    assert.equal(page.game.level, 0, "a modified ArrowUp did not change the level");
+    assert.equal(page.game.paddle.dl, 0);
+    assert.equal(page.game.paddle.dr, 0);
+    // plain keys still play: Space starts, ArrowRight moves the paddle right
+    assert.equal(page.send("keydown", " "), true);
+    assert.equal(page.send("keyup", " "), true);
+    page.tick();
+    assert.equal(page.game.state, "game");
+    const x0 = page.game.paddle.x;
+    assert.equal(page.send("keydown", "ArrowRight"), true);
+    assert.equal(page.game.paddle.dr, 1);
+    for (let i = 0; i < 10; i++) page.tick();
+    assert.ok(page.game.paddle.x > x0, "the paddle moved right while held");
+    // Ctrl+D (bookmark) while playing does not move the paddle or block the browser
+    assert.equal(page.send("keydown", "d", { ctrlKey: true }), false);
+    assert.equal(page.game.paddle.dr, 1, "Ctrl+D did not change the held key");
+    // a key let go while Ctrl is down still stops the paddle
+    assert.equal(page.send("keyup", "ArrowRight", { ctrlKey: true }), false);
+    assert.equal(page.game.paddle.dr, 0);
+    const x1 = page.game.paddle.x;
+    for (let i = 0; i < 10; i++) page.tick();
+    assert.equal(page.game.paddle.x, x1, "the paddle stopped after the modified keyup");
+    // Ctrl+A (select all) does not move the paddle left either
+    assert.equal(page.send("keydown", "a", { ctrlKey: true }), false);
+    assert.equal(page.game.paddle.dl, 0);
+    // plain A still moves it left
+    assert.equal(page.send("keydown", "a"), true);
+    assert.equal(page.game.paddle.dl, 1);
+    for (let i = 0; i < 10; i++) page.tick();
+    assert.ok(page.game.paddle.x < x1, "the paddle moved left while A was held");
+    page.send("keyup", "a");
+    assert.equal(page.game.paddle.dl, 0);
+  });
+
+  test(`${name}: a modified Space or Enter on a focused button does not start the game (CodeRabbit on #239)`, () => {
+    const page = openPage(read());
+    const button = { tagName: "BUTTON" };
+    // Ctrl+Space on a focused level button: the keydown must still record
+    // button ownership, so the keyup is swallowed instead of reaching keyUp
+    assert.equal(page.send("keydown", " ", { ctrlKey: true, target: button }), false, "Ctrl+Space keydown on a button is not blocked");
+    assert.equal(page.send("keyup", " ", { ctrlKey: true, target: button }), false);
+    page.tick();
+    assert.equal(page.game.state, "menu", "releasing Ctrl+Space on a level button did not start the game");
+    // same for Cmd+Enter on a focused button
+    assert.equal(page.send("keydown", "Enter", { metaKey: true, target: button }), false);
+    assert.equal(page.send("keyup", "Enter", { metaKey: true, target: button }), false);
+    page.tick();
+    assert.equal(page.game.state, "menu", "releasing Cmd+Enter on a level button did not start the game");
+    // and a plain Space on a focused button still belongs to the button, not the game
+    assert.equal(page.send("keydown", " ", { target: button }), false);
+    assert.equal(page.send("keyup", " ", { target: button }), false);
+    page.tick();
+    assert.equal(page.game.state, "menu", "releasing Space on a level button did not start the game");
   });
 }

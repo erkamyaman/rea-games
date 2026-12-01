@@ -54,7 +54,7 @@
       </div>
     </div>
   </div>
-  <p class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>0</kbd> start with one player, two, or none &middot; left paddle <kbd>Q</kbd> <kbd>A</kbd> (or <kbd>&uarr;</kbd> <kbd>&darr;</kbd>) &middot; right paddle <kbd>P</kbd> <kbd>L</kbd> &middot; <kbd>Esc</kbd> give up. Hold a paddle on the left half of the court to move it by touch. A paddle moving as it meets the ball adds spin; the ball speeds up the longer a rally lasts.</p>
+  <p class="keys"><kbd>1</kbd> <kbd>2</kbd> <kbd>0</kbd> start with one player, two, or none &middot; left paddle <kbd>Q</kbd> <kbd>A</kbd> (or <kbd>&uarr;</kbd> <kbd>&darr;</kbd>) &middot; right paddle <kbd>P</kbd> <kbd>L</kbd> &middot; <kbd>Esc</kbd> give up. In 2-player mode, hold above or below either paddle on its half of the court to move it by touch; both halves support separate fingers. A paddle moving as it meets the ball adds spin; the ball speeds up the longer a rally lasts.</p>
 </main>
 <script>
 // A browser will not load ./paddles.mjs for a page opened straight from disk (file://), so the buttons would do nothing.
@@ -125,17 +125,25 @@ import { Paddles, KEY, W, H, WALL, PADDLE_W, PADDLE_H, RADIUS, WIN } from "./pad
   // a key let go while Ctrl or Cmd is down still lets go of the paddle, so it never keeps moving on its own
   document.addEventListener("keyup", (e) => { const k = CODES[e.key]; if (k !== undefined) { if (!shortcut(e)) e.preventDefault(); game.keyUp(k); } });
   for (const b of document.querySelectorAll("#modes button")) b.addEventListener("click", () => { const k = KEY[b.dataset.mode]; game.keyDown(k); game.keyUp(k); b.blur(); });
-  // touch: hold above or below the left paddle to move it; the first finger down owns the paddle until it lifts
-  let held = null, owner = null;
-  const release = (e) => { if (held !== null && (!e || e.pointerId === owner)) { game.keyUp(held); held = null; owner = null; } };
+  // touch: each half owns one pointer, so two players can move both paddles together
+  const held = new Map();
+  const owners = [null, null];
+  const release = (e) => {
+    const id = e?.pointerId;
+    if (id === undefined) { for (const pointerId of held.keys()) release({ pointerId }); return; }
+    const item = held.get(id);
+    if (!item) return;
+    game.keyUp(item.key); held.delete(id); if (owners[item.side] === id) owners[item.side] = null;
+  };
   cv.addEventListener("pointerdown", (e) => {
-    if (held !== null) return;
     const r = cv.getBoundingClientRect();
-    if ((e.clientX - r.left) / r.width > 0.5) return;
+    const side = (e.clientX - r.left) / r.width > 0.5 ? 1 : 0;
+    if (owners[side] !== null || (side === 1 && game.paddles[1].auto)) return;
     const y = ((e.clientY - r.top) / r.height) * H;
-    held = y < game.paddles[0].y + PADDLE_H / 2 ? KEY.q : KEY.a;
-    owner = e.pointerId;
-    game.keyDown(held);
+    const key = side === 0
+      ? (y < game.paddles[0].y + PADDLE_H / 2 ? KEY.q : KEY.a)
+      : (y < game.paddles[1].y + PADDLE_H / 2 ? KEY.p : KEY.l);
+    owners[side] = e.pointerId; held.set(e.pointerId, { side, key }); game.keyDown(key);
   });
   for (const ev of ["pointerup", "pointercancel", "pointerleave"]) cv.addEventListener(ev, release);
   // a key let go while the page is in the background never arrives: let go of every paddle key

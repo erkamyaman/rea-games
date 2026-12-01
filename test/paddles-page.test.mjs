@@ -21,7 +21,12 @@ function openPage(html, { confirm = true } = {}) {
   const ctx2d = new Proxy({}, { get: () => () => {} });
   const elements = new Map();
   const el = (id) => {
-    if (!elements.has(id)) elements.set(id, { textContent: "", style: {}, classList: { toggle() {} }, addEventListener() {} });
+    if (!elements.has(id)) {
+      const listeners = {};
+      elements.set(id, { textContent: "", style: {}, classList: { toggle() {} }, listeners,
+        addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }) });
+    }
     return elements.get(id);
   };
   el("c").getContext = () => ctx2d;
@@ -57,7 +62,11 @@ function openPage(html, { confirm = true } = {}) {
     for (const fn of listeners[type]) fn(e);
     return e.defaultPrevented;
   };
-  return { key, send, tick, game: seen.game, title: () => el("msgtitle").textContent, live: () => el("live").textContent };
+  const pointer = (type, pointerId, clientX, clientY) => {
+    const e = { pointerId, clientX, clientY };
+    for (const fn of el("c").listeners[type] ?? []) fn(e);
+  };
+  return { key, send, pointer, tick, game: seen.game, title: () => el("msgtitle").textContent, live: () => el("live").textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -116,5 +125,25 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.game.paddles[0].up, 1);
     page.send("keyup", "q", { ctrlKey: true });
     assert.equal(page.game.paddles[0].up, 0);
+  });
+
+  test(`${name}: two-player touch controls track both paddles independently (issue #231)`, () => {
+    const page = openPage(read());
+    page.key("2");
+    const leftY = page.game.paddles[0].y - 10;
+    const rightY = page.game.paddles[1].y - 10;
+    page.pointer("pointerdown", 11, 100, leftY);
+    page.pointer("pointerdown", 22, 540, rightY);
+    page.tick(100);
+    assert.equal(page.game.paddles[0].up, 1);
+    assert.equal(page.game.paddles[1].up, 1);
+    assert.notEqual(page.game.paddles[0].y, 210);
+    assert.notEqual(page.game.paddles[1].y, 210);
+    page.pointer("pointerup", 11, 100, leftY);
+    page.tick(100);
+    assert.equal(page.game.paddles[0].up, 0);
+    assert.equal(page.game.paddles[1].up, 1);
+    page.pointer("pointercancel", 22, 540, rightY);
+    assert.equal(page.game.paddles[1].up, 0);
   });
 }

@@ -153,21 +153,24 @@ import { Bricks, KEY, COLS } from "./bricks.mjs";
   }
 
   // ---- input: keys go straight to the rules, at the moment they happen
+  // Ctrl, Cmd and Alt shortcuts (back, bookmark, select all) belong to the browser, not the game
+  const shortcut = (e) => e.ctrlKey || e.metaKey || e.altKey;
   const CODES = { ArrowLeft: KEY.left, ArrowRight: KEY.right, a: KEY.a, A: KEY.a, d: KEY.d, D: KEY.d, " ": KEY.space, Enter: KEY.enter, Escape: KEY.esc, ArrowUp: KEY.up, ArrowDown: KEY.down };
   // Enter and Space on a focused level button belong to the button (it changes the level), and Enter on a focused link
   // to the link, not to the game; so does their keyup, which arrives after the click has moved focus away
   const buttonKeys = new Set();
   document.addEventListener("keydown", (e) => {
     const k = CODES[e.key];
-    if (k === undefined) return;
     if ((e.target.tagName === "BUTTON" && e.key === " ") || ((e.target.tagName === "BUTTON" || e.target.tagName === "A") && e.key === "Enter")) { buttonKeys.add(e.key); return; }
+    if (k === undefined || shortcut(e)) return;
     e.preventDefault();
     if (!e.repeat) game.keyDown(k);
   });
+  // a key let go while Ctrl, Cmd or Alt is down still lets go of the paddle, so it never keeps moving on its own
   document.addEventListener("keyup", (e) => {
     const k = CODES[e.key];
     if (k === undefined || buttonKeys.delete(e.key)) return;
-    e.preventDefault();
+    if (!shortcut(e)) e.preventDefault();
     const wasGame = game.state === "game";
     if (k === KEY.esc && wasGame) game.answer = window.confirm("Give up this game?");
     game.keyUp(k);

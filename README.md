@@ -31,8 +31,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-555" alt="MIT license">
-  <img src="https://img.shields.io/badge/games-8-2563EB" alt="8 games">
-  <img src="https://img.shields.io/badge/recorded%20inputs-712%2C289-E2862A" alt="712,289 recorded inputs">
+  <img src="https://img.shields.io/badge/games-10-2563EB" alt="10 games">
+  <img src="https://img.shields.io/badge/recorded%20inputs-850%2C252-E2862A" alt="850,252 recorded inputs">
   <img src="https://img.shields.io/badge/runs%20in-Claude%20Code%20·%20Codex-6E40C9" alt="Runs in Claude Code and Codex">
 </p>
 
@@ -56,6 +56,8 @@ Each is written from a behavior spec (`GAME.md`), draws its own art, and passes 
 | Bricks (brick breaking) | [jakesgordon/javascript-breakout](https://github.com/jakesgordon/javascript-breakout), MIT | [play it](https://erkamyaman.github.io/rea-games/play/bricks.html) | 37 cases, 209,600 inputs: web port |
 | Paddles (two-paddle ball game) | [jakesgordon/javascript-pong](https://github.com/jakesgordon/javascript-pong), MIT | [play it](https://erkamyaman.github.io/rea-games/play/paddles.html) | 19 cases, 198,300 inputs: web port |
 | Mines (mine-finding grid) | [Joeynoh/HTML5-Minesweeper](https://github.com/Joeynoh/HTML5-Minesweeper), MIT | [play it](https://erkamyaman.github.io/rea-games/play/mines.html) | 14 cases, 628 inputs: web port |
+| Cruel Mines (mines decided as you play) | [pwmarcz/kaboom](https://github.com/pwmarcz/kaboom), MIT | [play it](https://erkamyaman.github.io/rea-games/play/cruel-mines.html) | 14 cases, 3,163 inputs: web port; the SAT solver's layout choice comes from the recording ([why](games/cruel-mines/GAME.md#which-layout-the-solver-returns)) |
+| Snake | [patorjk/JavaScript-Snake](https://github.com/patorjk/JavaScript-Snake), MIT | [play it](https://erkamyaman.github.io/rea-games/play/snake.html) | 21 cases, 134,800 inputs: web port |
 | Rocks (space rocks) | [dmcinnes/HTML5-Asteroids](https://github.com/dmcinnes/HTML5-Asteroids), MIT | [play it](https://erkamyaman.github.io/rea-games/play/rocks.html) | 12 cases, 44,100 inputs: web port |
 
 ## How it works
@@ -88,12 +90,14 @@ summary
   canvas-bird / web    => 30/30 cases identical, 68409 inputs, 68439 recorded states
   canvas-bird / godot  => 30/30 cases identical, 68409 inputs, 68439 recorded states
   canvas-bird / bevy   => 30/30 cases identical, 68409 inputs, 68439 recorded states
+  cruel-mines / web    => 14/14 cases identical, 3163 inputs, 3177 recorded states
   dino / web           => 29/29 cases identical, 63000 inputs, 63029 recorded states
   dino / godot         => 29/29 cases identical, 63000 inputs, 63029 recorded states
   dino / bevy          => 29/29 cases identical, 63000 inputs, 63029 recorded states
   mines / web          => 14/14 cases identical, 628 inputs, 642 recorded states
   paddles / web        => 19/19 cases identical, 198300 inputs, 198319 recorded states
   rocks / web          => 12/12 cases identical, 44100 inputs, 44112 recorded states
+  snake / web          => 21/21 cases identical, 134800 inputs, 134821 recorded states
 ```
 
 A check that cannot fail proves nothing, so each port was also broken on purpose (a constant, a collision offset, a timing gate, a spawn-gap factor): `verify` failed each time, for example 5 of 30 Canvas Bird cases pass with the 30 fps gate changed, 3 of 19 for 2048 with the spawn odds changed from 0.9 to 0.8.
@@ -125,7 +129,7 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 
 | Target | Status |
 |---|---|
-| Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines), verified |
+| Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines, Cruel Mines, Snake), verified |
 | Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy window itself compiles and ran 25 s under Xvfb, never played) |
 | Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird and Blocks, verified: a headless runner passes every case. A playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test; its look has not been checked |
 | Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
@@ -167,7 +171,7 @@ Details: [`docs/STATUS.md`](docs/STATUS.md) · [`DECISIONS.md`](DECISIONS.md) ·
   <a href="https://github.com/sponsors/erkamyaman">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/sponsors-dark.svg">
-      <img src="docs/assets/sponsors/sponsors-light.svg" width="800" alt="Sponsors: Santosh Yadav, Hakan Soytürk, Ali Yilmaz, Ashley Hunter, Fatih Uzuntaş, bugrcvi">
+      <img src="docs/assets/sponsors/sponsors-light.svg" width="800" alt="Sponsors: Santosh Yadav, Hakan Soytürk, Ali Yilmaz, Ashley Hunter, Fatih Uzuntaş, bugrcvi, starwish.ing, omerrgoren">
     </picture>
   </a>
 </p>

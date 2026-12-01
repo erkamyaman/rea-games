@@ -41,19 +41,30 @@ function openPage(html) {
   let frame = null, now = 0;
   const addListener = (type, fn) => { (listeners[type] ??= []).push(fn); };
   const document = { getElementById: el, querySelectorAll: () => [], addEventListener: addListener };
-  vm.runInNewContext(script, {
+  // the page keeps its game to itself; the tests read it through `seen.game`
+  const seen = {};
+  vm.runInNewContext(script.replace("const game = new Blocks(", "const game = seen.game = new Blocks("), {
     document,
     window: {},
     Math,
+    seen,
     localStorage: { getItem: () => null, setItem() {} },
     performance: { now: () => now },
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   const tick = () => { now += 17; frame(now); };
   const key = (k) => { for (const fn of listeners.keydown ?? []) fn({ key: k, preventDefault() {} }); tick(); };
+  // one keydown; returns whether the page blocked the browser's own handling of it
+  const send = (k, mods = {}) => {
+    const e = { key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods, defaultPrevented: false };
+    e.preventDefault = () => { e.defaultPrevented = true; };
+    for (const fn of listeners.keydown ?? []) fn(e);
+    tick();
+    return e.defaultPrevented;
+  };
   const click = (id) => { for (const fn of el(id).listeners.click ?? []) fn(); tick(); };
   tick();
-  return { tick, key, click, live, text: (id) => el(id).textContent };
+  return { tick, key, click, send, live, game: seen.game, text: (id) => el(id).textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -86,5 +97,28 @@ for (const [name, read] of Object.entries(pages)) {
     page.click("restart");
     for (let i = 0; i < 30; i++) page.tick();
     assert.deepEqual(page.live, ["Playing", "Game over, 0 points, 0 rows", "Playing", "New game"]);
+  });
+
+  test(`${name}: Ctrl, Cmd and Alt shortcuts are left to the browser (issue #227)`, () => {
+    const page = openPage(read());
+    page.key(" ");
+    for (let i = 0; i < 5; i++) page.tick();
+    assert.equal(page.game.playing, true);
+    const x = page.game.cur.x;
+    for (const mod of ["ctrlKey", "metaKey", "altKey"]) {
+      for (const k of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Escape", " "]) {
+        assert.equal(page.send(k, { [mod]: true }), false, `${mod}+${k} should not be blocked`);
+      }
+      assert.equal(page.game.cur.x, x, `the piece does not move with ${mod} held`);
+    }
+    assert.equal(page.game.playing, true, "a modified Escape did not give the game up");
+    // plain keys still play: left then right moves the piece away and back, unless it spawned
+    // against the left wall, in which case the left move is blocked and only the right one lands
+    assert.equal(page.send("ArrowLeft"), true);
+    const afterLeft = page.game.cur.x;
+    assert.equal(page.send("ArrowRight"), true);
+    const afterRight = page.game.cur.x;
+    assert.ok((afterLeft === x - 1 && afterRight === x) || (afterLeft === x && afterRight === x + 1),
+      `left then right from ${x} went ${afterLeft} then ${afterRight}`);
   });
 }

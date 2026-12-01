@@ -1,0 +1,19 @@
+{
+  "name": "snake",
+  "title": "Snake",
+  "original": {
+    "repo": "patorjk/JavaScript-Snake",
+    "license": "MIT",
+    "path": "originals/snake"
+  },
+  "record": "record.mjs",
+  "ports": {
+    "web": {
+      "cmd": [
+        "node",
+        "ports/web/run.mjs"
+      ],
+      "play": "ports/web/index.html"
+    }
+  }
+}

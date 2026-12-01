@@ -75,6 +75,13 @@ line and adds the first frame of the stack under it. A message can go on in line
 begins, `Error: boom` or `AssertionError [ERR_ASSERTION]: ...`, but not past an earlier stack. Check a message taken from
 another program's output against what it really prints.
 
+**A port matched the hint text everywhere but one press.** Cruel Mines' port computed "could a flag off the boundary be
+on an empty cell" exactly, and 13 of 14 cases passed. The original builds that question as a cardinality counter over
+the cells it had not decided before the last move, and when the count asked for is past the counter's end it drops
+the condition and answers yes. When one step in a hundred differs, read the original's encoding of that one question
+before calling the recording wrong; it is usually a quirk the port must keep (here, the solver's memory of decided
+cells).
+
 **Third-party libraries can consume `Math.random()` before the game starts.** jQuery 1.8.3 calls `Math.random()` twice during initialization, which prepended two stray draws to `tape` and shifted every mine placement. Reset the RNG tape after page load finishes so `tape` records only calls from the game itself.
 
 The export scanner missed a regex after `typeof` when a comment came between them. It also mistook the end of a
@@ -119,3 +126,40 @@ every later drawing and every path built after it runs under the leftover transf
 point in canvas coordinates; what moves is the outline, built under the extra transform. Rocks does that when its ship
 is hit twice in one frame, and the port has to put the leftover transform under every later outline to match what the
 original finds afterwards (it maps the canvas point back through the whole transform once, which is the same test).
+
+**A key event made in the page skips what the browser does with a real key.** Snake's high score message focuses its
+OK button; a real Enter clicks that button on key down (closing the message) and then plays again on key up, while a
+`KeyboardEvent` sent with `dispatchEvent` closed the message only. Record with real key presses (Playwright's
+`page.keyboard`) when the page has focusable buttons or links, so focus and default actions are part of the recording.
+
+**A play page can swallow the browser's own shortcuts.** Blocks and Bricks called `preventDefault` on every mapped
+keydown without checking `ctrlKey`, `metaKey` or `altKey`, so Alt+Left moved the piece instead of going back and
+Ctrl+D was blocked on Bricks, where `a` and `d` move the paddle. A keydown with any of those modifiers belongs to the
+browser: return before `preventDefault` and before the game sees it. A keyup with a modifier must still release the
+key, or a paddle keeps moving on its own (Paddles already does this, issue #202). `test/blocks-page.test.mjs` and
+`test/bricks-page.test.mjs` cover it (issue #227).
+
+**A `let best` in the 2048 page would have hidden the best-score box.** The page writes the score with bare
+`best.textContent = s.best`, relying on the browser's implicit global for `<b id="best">`. Declaring `let best`
+to hold the saved score, as the Blocks, Dino and Bird pages do, shadows that global in the module, so the
+assignment throws in strict mode and the box never updates. When a page already uses an element id as a bare
+name, keep a persisted value in a differently named variable (`storedBest` here), or look the element up by id.
+
+**A failed best-score write must stay retryable, and a stale tab must not overwrite a higher score.** The
+2048 page used to advance its cached best before writing it, so a failed `setItem` was never retried, and it
+wrote its own best without looking at what another tab had saved. Re-read the persisted value before writing,
+write only `max(persisted, best)`, and advance the cache only after the write succeeds.
+
+**A canvas that never takes focus cannot be played with a keyboard.** Mines' board was a `<canvas>` with no
+`tabindex` and no `keydown` listener, so a keyboard user could pick a difficulty and then do nothing. Give the board
+`tabindex="0"`, draw a focus cursor only while the board has focus, and send the same `{ type: "click", button, x, y }`
+action the mouse sends (arrows move the cursor, Enter or Space reveals, F flags or chords), so the game logic stays
+unchanged. Announce the cursor tile through the existing `#live` region from `render()`, so the timer's own renders
+cannot clobber it, and only when the text changes. Rebuild `docs/play/` with `node scripts/bundle.mjs` so the
+published page gets the fix.
+
+**An unflagged tile still counts as a flag for chords.** Mines' `countsAsFlagForChord` reads `flags[x][y] > -1`,
+which is true for an explicitly unflagged tile (`0`), not only a flagged one (`1`). Flagging then unflagging a tile
+next to a revealed number makes a later chord overcount and reveal hidden neighbours, including mines. Do not probe
+tiles with right clicks in a test: walk the keyboard cursor and read the `#live` announcement instead
+(`test/mines-keyboard.test.mjs`).

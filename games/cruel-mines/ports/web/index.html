@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cruel Mines · rea-games</title>
+  <meta name="description" content="A mine game with no luck in it: the mines are decided as you play, against you, but never unfairly." />
+  <meta property="og:title" content="Cruel Mines · rea-games" />
+  <meta property="og:description" content="A mine game with no luck in it: the mines are decided as you play, against you, but never unfairly." />
+  <meta property="og:image" content="https://erkamyaman.github.io/rea-games/assets/social-preview.png" />
+  <style>
+    :root {
+      --bg: #101418;
+      --panel: #182026;
+      --border: #2a3640;
+      --text: #e4ecef;
+      --muted: #8ea0aa;
+      --accent: #2bb5a0;
+      --danger: #e8604c;
+      --win: #8bd17c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 20px;
+    }
+    main {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      max-width: 100%;
+      flex: 0 0 auto;
+    }
+    nav.site { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; font-size:14px; }
+    nav.site a { color:var(--muted); text-decoration:none; padding:4px 0; border-radius:4px; }
+    nav.site a:hover { color:var(--text); text-decoration:underline; }
+    nav.site a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; color:var(--text); }
+    nav.site a.repo { font-size:13px; }
+    h1 { margin: 0 0 10px; font-size: 1.2rem; letter-spacing: 0.05em; text-transform: uppercase; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    button {
+      background: #22303a; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 12px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #2c3e4a; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0c1a17; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; touch-action: manipulation; cursor: pointer; }
+    .status { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 0.92rem; color: var(--muted); min-height: 1.3em; }
+    #status { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    #status.won { color: var(--win); }
+    #status.lost { color: var(--danger); }
+    p.help { max-width: 34rem; color: var(--muted); font-size: 0.85rem; line-height: 1.45; margin: 12px 0 0; }
+    .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
+    <h1>Cruel Mines</h1>
+    <div class="row" id="sizes" aria-label="Board size"></div>
+    <div class="row">
+      <button id="new">New game</button>
+      <button id="hint">Hint</button>
+      <button id="undo" disabled>Undo</button>
+      <button id="flagmode" aria-pressed="false">Flag mode</button>
+    </div>
+    <canvas id="board" role="img" aria-label="Cruel Mines board"></canvas>
+    <div class="status"><span id="status">Mines: 0/20</span><span id="message"></span></div>
+    <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+    <p class="help">The mines are not placed in advance. Each click is checked against every layout the numbers still
+      allow: if the cell could hold a mine while a provably safe cell exists, it holds one. When no cell is provably
+      safe, a guess next to the open area is always safe. Click to open, right-click to flag (again for "?"),
+      middle-click or click a number to open around it. After a loss, Undo takes the move back.</p>
+  </main>
+
+  <script>
+// A browser will not load ./cruel.mjs for a page opened straight from disk (file://), so the board would stay empty.
+// The game marks the page ready; if it never did, say what to open instead. The bundled page inlines the rules and is
+// always ready by now.
+addEventListener("load", () => {
+  if (document.documentElement.dataset.ready) return;
+  document.getElementById("status").textContent = "Open docs/play/cruel-mines.html";
+  document.getElementById("message").textContent = "This page loads cruel.mjs, which browsers block for a file opened from disk. docs/play/cruel-mines.html is the same game in one file, or serve this folder over http.";
+});
+  </script>
+  <script type="module">
+import { PRESETS, createState, step, snapshot } from "./cruel.mjs";
+import { recordedLayouts } from "./solver.mjs";
+    document.documentElement.dataset.ready = "1";
+
+    const CELL = 30;
+    const INK = { 1: "#5fb3ff", 2: "#7ed37a", 3: "#ff7f6b", 4: "#b48cff", 5: "#ffb35c", 6: "#4fd6d0", 7: "#f2f2f2", 8: "#9aa7ad" };
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const statusEl = document.getElementById("status");
+    const messageEl = document.getElementById("message");
+    const undoBtn = document.getElementById("undo");
+    const flagBtn = document.getElementById("flagmode");
+    const live = document.getElementById("live");
+    const set = (el, v) => { const s = String(v); if (el.textContent !== s) el.textContent = s; };
+
+    const state = createState();
+    // the play page picks its own layout for each question; a driver that sets window.__case (a recording:
+    // { tape, shapes }) replays the original's random numbers and layouts instead, checked like the runner checks them
+    const REC = window.__case && Array.isArray(window.__case.tape) ? window.__case : null;
+    let used = 0;
+    const env = REC
+      ? { rng: () => { if (used >= REC.tape.length) throw new Error("tape used up"); return REC.tape[used++]; },
+          layout: recordedLayouts(Array.isArray(REC.shapes) ? REC.shapes : [], () => state.labels).layout }
+      : { rng: Math.random, layout: (ask, facts, x, y) => ({ cells: facts.pick(ask, x, y, Math.random) ?? [], note: null }) };
+    let size = 1, flagMode = false, last = performance.now();
+    // the time since the last action passes first, then the action at that moment: a hint pressed after a long idle
+    // spell starts its timer now instead of running out inside the same step
+    const act = (action) => {
+      const now = performance.now(), dt = Math.round(now - last);
+      last = now;
+      if (dt > 0) step(state, { dt, action: null }, env);
+      if (action) step(state, { dt: 0, action }, env);
+      render();
+    };
+
+    const sizes = document.getElementById("sizes");
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.textContent = `${p.w} × ${p.h} · ${p.mines}`;
+      b.setAttribute("aria-pressed", String(i === size));
+      b.addEventListener("click", () => {
+        size = i;
+        sizes.querySelectorAll("button").forEach((o, j) => o.setAttribute("aria-pressed", String(j === i)));
+        act({ type: "new", ...PRESETS[size] });
+      });
+      sizes.appendChild(b);
+    });
+    document.getElementById("new").addEventListener("click", () => act({ type: "new", ...PRESETS[size] }));
+    document.getElementById("hint").addEventListener("click", () => act({ type: "hint" }));
+    undoBtn.addEventListener("click", () => act({ type: "undo" }));
+    flagBtn.addEventListener("click", () => { flagMode = !flagMode; flagBtn.setAttribute("aria-pressed", String(flagMode)); });
+
+    function tile(px, py, raised) {
+      ctx.fillStyle = raised ? "#33464f" : "#1c262c";
+      ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+      if (raised) {
+        ctx.fillStyle = "#41575f";
+        ctx.fillRect(px + 1, py + 1, CELL - 2, 3);
+        ctx.fillStyle = "#26343b";
+        ctx.fillRect(px + 1, py + CELL - 4, CELL - 2, 3);
+      }
+    }
+    function pennant(px, py) {
+      ctx.fillStyle = "#d8e3e6";
+      ctx.fillRect(px + 11, py + 7, 2, 17);
+      ctx.fillStyle = "#ff8a3d";
+      ctx.beginPath();
+      ctx.moveTo(px + 13, py + 7); ctx.lineTo(px + 23, py + 11.5); ctx.lineTo(px + 13, py + 16); ctx.closePath();
+      ctx.fill();
+    }
+    function mine(px, py, color) {
+      const cx = px + CELL / 2, cy = py + CELL / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 10, cy - Math.sin(a) * 10); ctx.lineTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10); ctx.stroke();
+      }
+    }
+    // after a loss, a corner mark says what the numbers allowed: green safe, amber either, red mine
+    const FACT = { S: "#6fcf6a", U: "#e8b64a", M: "#e8604c" };
+
+    function render() {
+      const s = snapshot(state);
+      canvas.width = s.w * CELL;
+      canvas.height = s.h * CELL;
+      ctx.fillStyle = "#0f1519";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+        const px = x * CELL, py = y * CELL, l = s.labels[y][x], m = s.mineMap && s.mineMap[y][x] === "*";
+        if (l !== ".") {
+          tile(px, py, false);
+          if (l !== "0") { ctx.fillStyle = INK[l]; ctx.fillText(l, px + CELL / 2, py + CELL / 2 + 1); }
+          continue;
+        }
+        const dead = s.death && s.death[0] === x && s.death[1] === y;
+        if (dead) { ctx.fillStyle = "#7a2a22"; ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2); }
+        else tile(px, py, true);
+        if (m) mine(px, py, s.state === "WIN" ? "#8bd17c" : dead ? "#ffd2c8" : "#0c1114");
+        else if (s.flags[y][x] === "F") pennant(px, py);
+        else if (s.flags[y][x] === "?") { ctx.fillStyle = "#c9d6da"; ctx.fillText("?", px + CELL / 2, py + CELL / 2 + 1); }
+        if (s.state === "DEAD" && s.hints[y][x] !== ".") {
+          ctx.fillStyle = FACT[s.hints[y][x]];
+          ctx.beginPath(); ctx.arc(px + CELL - 7, py + 7, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      set(statusEl, s.status);
+      statusEl.classList.toggle("won", s.state === "WIN");
+      statusEl.classList.toggle("lost", s.state === "DEAD");
+      set(messageEl, s.hint ?? "");
+      undoBtn.disabled = !s.canUndo;
+      set(live, s.hint ? `${s.status}. ${s.hint}` : s.status);
+    }
+
+    // the cell under the pointer, or null on the canvas's edge pixels (a scaled canvas can round to -1 or w)
+    const cellAt = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const x = Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), y = Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL);
+      return x >= 0 && x < state.w && y >= 0 && y < state.h ? [x, y] : null;
+    };
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 1 || e.button === 2) e.preventDefault();
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      if (e.button === 1) act({ type: "chord", x, y });
+      else if (e.button === 2) act({ type: "flag", x, y });
+    });
+    canvas.addEventListener("click", (e) => {
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      const s = snapshot(state);
+      if (s.labels[y][x] !== ".") act({ type: "chord", x, y });
+      else act({ type: flagMode ? "flag" : "reveal", x, y });
+    });
+    // the hint message hides after a second
+    if (!REC) setInterval(() => { if (state.hideAt.length) act(null); }, 100);
+    else window.__rea = {
+      // one input of a recorded case: { dt, action }
+      step(inp) { step(state, inp, env); render(); return snapshot(state); },
+      snapshot: () => snapshot(state),
+      tapeUsed: () => used,
+    };
+    render();
+  </script>
+</body>
+</html>

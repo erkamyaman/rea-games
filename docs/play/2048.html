@@ -166,14 +166,31 @@ return { SIZE, Game2048 };
 
 const { Game2048, SIZE } = __mod0;
 const game = new Game2048();
+// Best survives reloads: the game object starts at best = 0 on every page load, so the page seeds it
+// from localStorage and saves it whenever it rises, as the Blocks, Dino and Bird pages do.
+// The name is storedBest, not best: draw() writes best.textContent, relying on the implicit global
+// for <b id="best">, and a `let best` here would shadow it.
+let storedBest = 0;
+try { storedBest = +localStorage.getItem("rea-2048-best") || 0; } catch {}
+game.best = storedBest;
 const grid = document.getElementById("grid");
 const cells = [];
 for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const c = document.createElement("div"); c.className = "cell"; grid.append(c); cells.push([x, y, c]); }
 let wasTerminated = false;
 function draw() {
   const s = game.snapshot();
+  if (s.best > storedBest) {
+    // Re-read before writing: another tab may have saved a higher best since this page loaded,
+    // and this tab must not overwrite it with a lower score. Advance storedBest (and game.best)
+    // only after a successful write, so a failed write is retried on the next draw; game.best
+    // is updated too so the score box below shows the persisted value, not the stale snapshot.
+    let persisted = storedBest;
+    try { persisted = +localStorage.getItem("rea-2048-best") || 0; } catch {}
+    const next = Math.max(persisted, s.best);
+    try { localStorage.setItem("rea-2048-best", String(next)); storedBest = next; game.best = next; } catch {}
+  }
   for (const [x, y, c] of cells) { const v = s.grid[x][y]; c.textContent = v || ""; c.className = "cell" + (v ? " " + (v <= 2048 ? "v" + v : "vbig") : ""); }
-  score.textContent = s.score; best.textContent = s.best;
+  score.textContent = s.score; best.textContent = game.best;
   const rows = [];
   for (let y = 0; y < SIZE; y++) {
     const row = [];

@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cruel Mines · rea-games</title>
+  <meta name="description" content="A mine game with no luck in it: the mines are decided as you play, against you, but never unfairly." />
+  <meta property="og:title" content="Cruel Mines · rea-games" />
+  <meta property="og:description" content="A mine game with no luck in it: the mines are decided as you play, against you, but never unfairly." />
+  <meta property="og:image" content="https://erkamyaman.github.io/rea-games/assets/social-preview.png" />
+  <style>
+    :root {
+      --bg: #101418;
+      --panel: #182026;
+      --border: #2a3640;
+      --text: #e4ecef;
+      --muted: #8ea0aa;
+      --accent: #2bb5a0;
+      --danger: #e8604c;
+      --win: #8bd17c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 20px;
+    }
+    main {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      max-width: 100%;
+      flex: 0 0 auto;
+    }
+    nav.site { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; font-size:14px; }
+    nav.site a { color:var(--muted); text-decoration:none; padding:4px 0; border-radius:4px; }
+    nav.site a:hover { color:var(--text); text-decoration:underline; }
+    nav.site a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; color:var(--text); }
+    nav.site a.repo { font-size:13px; }
+    h1 { margin: 0 0 10px; font-size: 1.2rem; letter-spacing: 0.05em; text-transform: uppercase; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    button {
+      background: #22303a; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 12px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #2c3e4a; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0c1a17; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; touch-action: manipulation; cursor: pointer; }
+    .status { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 0.92rem; color: var(--muted); min-height: 1.3em; }
+    #status { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    #status.won { color: var(--win); }
+    #status.lost { color: var(--danger); }
+    p.help { max-width: 34rem; color: var(--muted); font-size: 0.85rem; line-height: 1.45; margin: 12px 0 0; }
+    .sr-only { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
+    <h1>Cruel Mines</h1>
+    <div class="row" id="sizes" aria-label="Board size"></div>
+    <div class="row">
+      <button id="new">New game</button>
+      <button id="hint">Hint</button>
+      <button id="undo" disabled>Undo</button>
+      <button id="flagmode" aria-pressed="false">Flag mode</button>
+    </div>
+    <canvas id="board" role="img" aria-label="Cruel Mines board"></canvas>
+    <div class="status"><span id="status">Mines: 0/20</span><span id="message"></span></div>
+    <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+    <p class="help">The mines are not placed in advance. Each click is checked against every layout the numbers still
+      allow: if the cell could hold a mine while a provably safe cell exists, it holds one. When no cell is provably
+      safe, a guess next to the open area is always safe. Click to open, right-click to flag (again for "?"),
+      middle-click or click a number to open around it. After a loss, Undo takes the move back.</p>
+  </main>
+
+  <script>
+// A browser will not load ./cruel.mjs for a page opened straight from disk (file://), so the board would stay empty.
+// The game marks the page ready; if it never did, say what to open instead. The bundled page inlines the rules and is
+// always ready by now.
+addEventListener("load", () => {
+  if (document.documentElement.dataset.ready) return;
+  document.getElementById("status").textContent = "Open docs/play/cruel-mines.html";
+  document.getElementById("message").textContent = "This page loads cruel.mjs, which browsers block for a file opened from disk. docs/play/cruel-mines.html is the same game in one file, or serve this folder over http.";
+});
+  </script>
+  <script>
+(() => {
+const __mod1 = (() => {
+// What the revealed numbers allow. Written from games/cruel-mines/GAME.md ("The facts"): no SAT solver, an exact
+// count over the boundary instead. The boundary is every hidden cell next to a revealed one; the rest of the
+// hidden cells are "outside". A layout is a set of boundary mines that gives every revealed cell its number and
+// leaves between `lo` and `hi` mines on the boundary (lo = mines - outside cells, hi = mines).
+//
+// Boundary cells split into groups that share no number. For each group, `counts` walks its cells in order and
+// returns the set of mine totals the group can have (a BigInt bitmask: bit k set = k mines is possible), keeping
+// only the needs of the numbers still open, so equal partial states are counted once.
+
+const bit = (k) => 1n << BigInt(k);
+
+function sumset(a, b) {
+  let out = 0n;
+  for (let k = 0; a >> BigInt(k); k++) if ((a >> BigInt(k)) & 1n) out |= b << BigInt(k);
+  return out;
+}
+
+const anyIn = (mask, lo, hi) => {
+  if (hi < lo) return false;
+  if (lo < 0) lo = 0;
+  return ((mask >> BigInt(lo)) & (bit(hi - lo + 1) - 1n)) !== 0n;
+};
+
+function* around(x, y, w, h) {
+  for (let y0 = Math.max(y - 1, 0); y0 < Math.min(y + 2, h); y0++)
+    for (let x0 = Math.max(x - 1, 0); x0 < Math.min(x + 2, w); x0++) if (x0 !== x || y0 !== y) yield [x0, y0];
+}
+
+function neighbors(x, y, w, h) { return [...around(x, y, w, h)]; }
+
+// one group: cells (boundary ids, in walking order) and the numbers that touch them
+function makeGroup(cellIds, numbers) {
+  const pos = new Map(cellIds.map((id, i) => [id, i]));
+  const nums = numbers.map((n) => {
+    const ps = n.cells.map((id) => pos.get(id)).sort((a, b) => a - b);
+    return { need: n.need, ps, first: ps[0], last: ps[ps.length - 1] };
+  });
+  const at = cellIds.map(() => []); // numbers each position takes part in
+  nums.forEach((n, j) => { for (const p of n.ps) at[p].push(j); });
+  const open = cellIds.map((_, i) => nums.map((n, j) => (n.first < i && i <= n.last ? j : -1)).filter((j) => j >= 0));
+  const leftAfter = (j, i) => nums[j].ps.filter((p) => p > i).length;
+  const left = nums.map((n, j) => cellIds.map((_, i) => leftAfter(j, i)));
+  return { cellIds, nums, at, open, left, size: cellIds.length };
+}
+
+// the totals the group can reach from position i on, with `fix` = [position, value] or null
+function counts(g, fix) {
+  const memo = new Map();
+  const need = g.nums.map((n) => n.need);
+  const go = (i) => {
+    if (i === g.size) return 1n;
+    const key = i + ":" + g.open[i].map((j) => need[j]).join(",");
+    const hit = memo.get(key);
+    if (hit !== undefined) return hit;
+    let out = 0n;
+    for (const v of [0, 1]) {
+      if (fix && fix[0] === i && fix[1] !== v) continue;
+      let ok = true;
+      for (const j of g.at[i]) {
+        const n = need[j] - v;
+        if (n < 0 || n > g.left[j][i]) { ok = false; break; }
+      }
+      if (!ok) continue;
+      for (const j of g.at[i]) need[j] -= v;
+      const rest = go(i + 1);
+      for (const j of g.at[i]) need[j] += v;
+      if (v) out |= rest << 1n; else out |= rest;
+    }
+    memo.set(key, out);
+    return out;
+  };
+  const total = go(0);
+  return { total, memo, need, go };
+}
+
+// the board's facts: boundary, outside count, and for each boundary cell whether some layout leaves it safe
+// (canSafe) and whether some layout puts a mine there (canMine)
+function analyze(w, h, labels, mines) {
+  const boundary = [];
+  const index = labels.map((r) => r.map(() => null));
+  let revealed = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (labels[y][x] === null) continue;
+    revealed++;
+    for (const [x0, y0] of around(x, y, w, h)) if (labels[y0][x0] === null && index[y0][x0] === null) { index[y0][x0] = boundary.length; boundary.push([x0, y0]); }
+  }
+  const outside = w * h - revealed - boundary.length;
+  const lo = mines - outside, hi = mines;
+
+  // numbers with at least one hidden neighbour, and the groups they link
+  const numbers = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (labels[y][x] === null) continue;
+    const cells = [];
+    for (const [x0, y0] of around(x, y, w, h)) if (index[y0][x0] !== null) cells.push(index[y0][x0]);
+    if (cells.length) numbers.push({ need: labels[y][x], cells });
+  }
+  const byCell = boundary.map(() => []);
+  numbers.forEach((n, k) => { for (const c of n.cells) byCell[c].push(k); });
+  const groupOf = boundary.map(() => -1);
+  const groups = [];
+  for (let s = 0; s < boundary.length; s++) {
+    if (groupOf[s] !== -1) continue;
+    const gi = groups.length, cells = [s], nums = new Set();
+    groupOf[s] = gi;
+    for (let q = 0; q < cells.length; q++) for (const k of byCell[cells[q]]) {
+      nums.add(k);
+      for (const c of numbers[k].cells) if (groupOf[c] === -1) { groupOf[c] = gi; cells.push(c); }
+    }
+    groups.push(makeGroup(cells, [...nums].map((k) => numbers[k])));
+  }
+  const full = groups.map((g) => counts(g, null).total);
+  // totals of every group but one: prefix and suffix sums
+  const pre = [1n], suf = [];
+  for (let i = 0; i < groups.length; i++) pre.push(sumset(pre[i], full[i]));
+  suf[groups.length] = 1n;
+  for (let i = groups.length - 1; i >= 0; i--) suf[i] = sumset(full[i], suf[i + 1]);
+  const others = groups.map((_, i) => sumset(pre[i], suf[i + 1]));
+  const all = pre[groups.length];
+
+  const posIn = boundary.map(() => -1);
+  groups.forEach((g) => g.cellIds.forEach((id, p) => { posIn[id] = p; }));
+  const fixed = (id, v) => { const gi = groupOf[id]; return sumset(counts(groups[gi], [posIn[id], v]).total, others[gi]); };
+
+  const canSafe = boundary.map((_, id) => anyIn(fixed(id, 0), lo, hi));
+  const canMine = boundary.map((_, id) => anyIn(fixed(id, 1), lo, hi));
+
+  return {
+    w, h, mines, boundary, index, outside, lo, hi, canSafe, canMine,
+    hasSafe: canMine.some((m) => !m),
+    hasNonDeadly: canSafe.some((s) => s),
+    // no layout leaves fewer than `mines` on the boundary (so nothing is left for the outside)
+    outsideIsSafe: !anyIn(all, lo, hi - 1),
+    outsideCanBeSafe: lo < 0 || anyIn(all, lo + 1, hi),
+    // one layout for a question, picked with `rng` (the play page: the recordings bring their own)
+    pick(ask, x, y, rng) { return pick(this, groups, full, groupOf, posIn, ask, x, y, rng); },
+  };
+}
+
+// the range of boundary totals and the cell (if any) a question fixes
+function question(a, ask, x, y) {
+  if (ask === "safe") return { lo: a.lo, hi: a.hi, fix: [a.index[y][x], 0] };
+  if (ask === "mine") return { lo: a.lo, hi: a.hi, fix: [a.index[y][x], 1] };
+  if (ask === "outsideEmpty") return { lo: a.boundary.length ? a.lo + 1 : a.lo, hi: a.hi, fix: null };
+  return { lo: a.lo, hi: a.hi - 1, fix: null }; // outsideMine
+}
+
+// does a recorded layout (cells holding mines) answer the question on this board?
+function fits(a, labels, ask, x, y, cells) {
+  const { lo, hi, fix } = question(a, ask, x, y);
+  const set = new Set();
+  for (const [cx, cy] of cells) {
+    if (!(cy >= 0 && cy < a.h && cx >= 0 && cx < a.w) || a.index[cy][cx] === null) return false;
+    set.add(a.index[cy][cx]);
+  }
+  if (set.size !== cells.length || set.size < lo || set.size > hi) return false;
+  if (fix && set.has(fix[0]) !== (fix[1] === 1)) return false;
+  for (let yy = 0; yy < a.h; yy++) for (let xx = 0; xx < a.w; xx++) {
+    if (labels[yy][xx] === null) continue;
+    let n = 0;
+    for (const [x0, y0] of around(xx, yy, a.w, a.h)) if (a.index[y0][x0] !== null && set.has(a.index[y0][x0])) n++;
+    const hidden = neighbors(xx, yy, a.w, a.h).some(([x0, y0]) => a.index[y0][x0] !== null);
+    if (hidden && n !== labels[yy][xx]) return false;
+  }
+  return true;
+}
+
+// Reads recorded layouts back in order (the runner and the play page's replay hook share it). Each one is used only
+// if it answers the question this port asked and fits the board by this port's rules; otherwise the port goes on with
+// a layout of its own (picked with a fixed generator, not from the tape) and says so in the traced question, so a wrong
+// rule shows up as a trace difference instead of a crash. `labels()` gives the board's current labels.
+function recordedLayouts(shapes, labels) {
+  let used = 0;
+  const own = (ask, facts, x, y, note) => ({ cells: facts.pick(ask, x, y, () => 0) ?? [], note });
+  return {
+    used: () => used,
+    layout(ask, facts, x, y) {
+      const rec = shapes[used];
+      if (!rec) return own(ask, facts, x, y, "no recorded layout left");
+      used++;
+      if (rec.ask !== ask) return own(ask, facts, x, y, null); // the traced question already differs
+      if (!fits(facts, labels(), ask, x, y, rec.mines)) return own(ask, facts, x, y, "the recorded layout does not fit this board");
+      return { cells: rec.mines, note: null };
+    },
+  };
+}
+
+function pick(a, groups, full, groupOf, posIn, ask, x, y, rng) {
+  const { lo, hi, fix } = question(a, ask, x, y);
+  const runs = groups.map((g, gi) => counts(g, fix && groupOf[fix[0]] === gi ? [posIn[fix[0]], fix[1]] : null));
+  const reach = runs.map((r) => r.total);
+  const suf = [];
+  suf[groups.length] = 1n;
+  for (let i = groups.length - 1; i >= 0; i--) suf[i] = sumset(reach[i], suf[i + 1]);
+  const choose = (opts) => opts[Math.floor(rng() * opts.length)];
+  const totals = [];
+  for (let t = Math.max(lo, 0); t <= hi; t++) if ((suf[0] >> BigInt(t)) & 1n) totals.push(t);
+  if (!totals.length) return null;
+  let left = choose(totals);
+  const out = [];
+  groups.forEach((g, gi) => {
+    const opts = [];
+    for (let k = 0; k <= g.size && k <= left; k++) if (((reach[gi] >> BigInt(k)) & 1n) && ((suf[gi + 1] >> BigInt(left - k)) & 1n)) opts.push(k);
+    let want = choose(opts);
+    left -= want;
+    // walk the group's cells, keeping a value only when the rest can still reach the wanted total
+    const f = fix && groupOf[fix[0]] === gi ? [posIn[fix[0]], fix[1]] : null;
+    const memoRun = runs[gi];
+    for (let i = 0; i < g.size; i++) {
+      const vals = [];
+      for (const v of [0, 1]) {
+        if (f && f[0] === i && f[1] !== v) continue;
+        let ok = v <= want;
+        for (const j of g.at[i]) { const n = memoRun.need[j] - v; if (n < 0 || n > g.left[j][i]) ok = false; }
+        if (!ok) continue;
+        for (const j of g.at[i]) memoRun.need[j] -= v;
+        const rest = memoRun.go(i + 1);
+        for (const j of g.at[i]) memoRun.need[j] += v;
+        if ((rest >> BigInt(want - v)) & 1n) vals.push(v);
+      }
+      const v = choose(vals);
+      for (const j of g.at[i]) memoRun.need[j] -= v;
+      want -= v;
+      if (v) out.push(a.boundary[g.cellIds[i]]);
+    }
+  });
+  return out;
+}
+
+return { neighbors, analyze, question, fits, recordedLayouts };
+})();
+const __mod0 = (() => {
+// Cruel mines rules, written from games/cruel-mines/GAME.md. Pure logic: no DOM, no clock of its own.
+// `env.rng()` gives the random numbers (the tape, or Math.random in the play page) and
+// `env.layout(ask, facts, x, y)` gives the boundary mines for a question (the recorded ones when replaying a case,
+// the port's own pick in the play page). It returns { cells, note }: `note` is added to the traced question when
+// the layout could not be used as recorded.
+const { analyze, neighbors } = __mod1;
+const START = { w: 10, h: 10, mines: 20 };
+const PRESETS = [
+  { w: 8, h: 8, mines: 8 },
+  { w: 10, h: 10, mines: 20 },
+  { w: 15, h: 15, mines: 50 },
+  { w: 10, h: 10, mines: 50 },
+];
+const HINT_MS = 1000;
+const MESSAGES = {
+  wrongFlag: "You flagged a cell that could be empty.",
+  anywhere: "You can play anywhere!",
+  safe: "There are safe cells.",
+  guess: "There are no safe cells, but you can guess.",
+  deadly: "All surrounding cells are deadly. You need to play elsewhere.",
+};
+
+const grid = (w, h, v) => Array.from({ length: h }, () => Array(w).fill(v));
+
+function newBoard(s, { w, h, mines }) {
+  Object.assign(s, {
+    w, h, mines,
+    state: "PLAYING",
+    labels: grid(w, h, null),
+    flags: grid(w, h, false),
+    unsure: grid(w, h, false),
+    revealed: 0,
+    known: grid(w, h, null),
+    undo: [],
+    mineMap: null,
+    death: null,
+  });
+  recalc(s);
+}
+
+function createState() {
+  const s = { t: 0, hint: null, hideAt: [], asked: [] };
+  newBoard(s, START);
+  return s;
+}
+
+// The facts, plus the original's memory of decided cells (GAME.md, "Quirks": the outside-flag hint). `known` holds
+// true (mine) or false (safe) for cells decided earlier; it is cleared by undo and by a new board.
+function recalc(s) {
+  const { w, h, labels, known } = s;
+  // a number with exactly as many hidden neighbours as its value: all of them are mines
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (labels[y][x] === null) continue;
+    const hid = neighbors(x, y, w, h).filter(([x0, y0]) => labels[y0][x0] === null);
+    if (hid.length && hid.length === labels[y][x]) for (const [x0, y0] of hid) known[y0][x0] = true;
+  }
+  const f = analyze(w, h, labels, s.mines);
+  let mines = 0, open = 0;
+  for (const [x, y] of f.boundary) if (known[y][x] === null) open++; else if (known[y][x]) mines++;
+  // the outside-flag question cannot ask for more boundary mines than there are undecided cells left to hold them
+  if (f.lo - mines >= open) f.outsideCanBeSafe = true;
+  f.boundary.forEach(([x, y], i) => { if (known[y][x] === null && f.canSafe[i] !== f.canMine[i]) known[y][x] = f.canMine[i]; });
+  s.facts = f;
+}
+
+function shuffle(a, rng) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const x = a[i]; a[i] = a[j]; a[j] = x;
+  }
+}
+
+// mines placed outside the boundary: shuffle the outside cells (row by row), take the first `count`
+function addOutside(s, map, count, ex, rng) {
+  if (count <= 0) return;
+  const list = [];
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++)
+    if (s.labels[y][x] === null && s.facts.index[y][x] === null && !(ex && ex[0] === x && ex[1] === y)) list.push([x, y]);
+  shuffle(list, rng);
+  // count never exceeds the list for a layout that fits; the bound only matters after a difference (run.mjs)
+  for (let i = 0; i < count && i < list.length; i++) { const [x, y] = list[i]; map[y][x] = true; }
+}
+
+// the whole mine map for one reveal: the layout's boundary mines, then the rest placed outside from the tape
+function mineMap(s, ask, cells, x, y, rng) {
+  const map = grid(s.w, s.h, false);
+  for (const [cx, cy] of cells) if (map[cy] && cx >= 0 && cx < s.w) map[cy][cx] = true;
+  const left = s.mines - cells.length;
+  if (ask === "outsideMine") { map[y][x] = true; addOutside(s, map, left - 1, [x, y], rng); }
+  else addOutside(s, map, left, ask === "outsideEmpty" ? [x, y] : null, rng);
+  return map;
+}
+
+function flood(s, x, y, map) {
+  let n = 0;
+  for (const [x0, y0] of neighbors(x, y, s.w, s.h)) if (map[y0][x0]) n++;
+  s.undo[s.undo.length - 1].push({ x, y, flag: s.flags[y][x], unsure: s.unsure[y][x] });
+  s.flags[y][x] = false;
+  s.unsure[y][x] = false;
+  s.labels[y][x] = n;
+  s.revealed++;
+  if (s.revealed + s.mines === s.w * s.h) { s.state = "WIN"; s.mineMap = map; return; }
+  if (n === 0) for (const [x0, y0] of neighbors(x, y, s.w, s.h)) if (s.labels[y0][x0] === null) flood(s, x0, y0, map);
+}
+
+function reveal(s, x, y, around, env) {
+  if (!(s.state === "PLAYING" && s.labels[y][x] === null && !s.flags[y][x])) return;
+  if (!around) s.undo.push([]);
+  const f = s.facts;
+  const idx = f.index[y][x];
+  let ask;
+  if (idx === null) ask = f.boundary.length === 0 || f.outsideIsSafe || !f.hasNonDeadly ? "outsideEmpty" : "outsideMine";
+  else ask = f.canSafe[idx] && (!f.canMine[idx] || !f.hasSafe) ? "safe" : "mine";
+  const { cells, note } = env.layout(ask, f, x, y);
+  s.asked.push(note ? `${ask}: ${note}` : ask);
+
+  const map = mineMap(s, ask, cells, x, y, env.rng);
+  if (map[y][x]) { s.state = "DEAD"; s.death = [x, y]; s.mineMap = map; }
+  else flood(s, x, y, map);
+  recalc(s);
+}
+
+function chord(s, x, y, env) {
+  if (!(s.state === "PLAYING" && s.labels[y][x] !== null)) return;
+  const ns = neighbors(x, y, s.w, s.h);
+  if (s.labels[y][x] > ns.filter(([x0, y0]) => s.flags[y0][x0]).length) return;
+  s.undo.push([]);
+  for (const [x0, y0] of ns) reveal(s, x0, y0, true, env);
+}
+
+function flag(s, x, y) {
+  if (!(s.state === "PLAYING" && s.labels[y][x] === null)) return;
+  if (s.unsure[y][x]) s.unsure[y][x] = false;
+  else if (s.flags[y][x]) { s.flags[y][x] = false; s.unsure[y][x] = true; }
+  else s.flags[y][x] = true;
+}
+
+function undo(s) {
+  if (s.state !== "DEAD" || s.undo.length === 0) return; // the button only works after a loss
+  for (const u of s.undo.pop()) {
+    s.labels[u.y][u.x] = null;
+    s.revealed--;
+    s.flags[u.y][u.x] = u.flag;
+    s.unsure[u.y][u.x] = u.unsure;
+  }
+  s.state = "PLAYING";
+  s.mineMap = null;
+  s.death = null;
+  s.known = grid(s.w, s.h, null);
+  recalc(s);
+}
+
+function wrongFlags(s) {
+  const f = s.facts;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    if (!s.flags[y][x]) continue;
+    const idx = f.index[y][x];
+    if (idx !== null ? f.canSafe[idx] : f.outsideCanBeSafe) return true;
+  }
+  return false;
+}
+
+function hint(s) {
+  if (s.state !== "PLAYING") return;
+  const f = s.facts;
+  s.hint = wrongFlags(s) ? MESSAGES.wrongFlag
+    : f.boundary.length === 0 ? MESSAGES.anywhere
+    : f.hasSafe ? MESSAGES.safe
+    : f.hasNonDeadly ? MESSAGES.guess
+    : MESSAGES.deadly;
+  s.hintShown = true;
+  s.hideAt.push(s.t + HINT_MS);
+}
+
+// one input: the action, then the clock moves by dt (a hint hides when any hint's timer runs out)
+function step(s, { dt, action }, env) {
+  s.asked = [];
+  if (action) {
+    const { type, x, y } = action;
+    // a cell action off the board does nothing (the original has no cell there to click)
+    const on = x >= 0 && x < s.w && y >= 0 && y < s.h;
+    if (type === "reveal" && on) reveal(s, x, y, false, env);
+    else if (type === "flag" && on) flag(s, x, y);
+    else if (type === "chord" && on) chord(s, x, y, env);
+    else if (type === "undo") undo(s);
+    else if (type === "hint") hint(s);
+    else if (type === "new") newBoard(s, action);
+  }
+  const target = s.t + dt;
+  if (s.hideAt.some((t) => t <= target)) s.hintShown = false;
+  s.hideAt = s.hideAt.filter((t) => t > target);
+  s.t = target;
+}
+
+const rows = (s, f) => Array.from({ length: s.h }, (_, y) => Array.from({ length: s.w }, (_, x) => f(x, y)).join(""));
+
+function statusText(s) {
+  if (s.state === "WIN") return "You win!";
+  if (s.state === "DEAD") return "You lose!";
+  let n = 0;
+  for (const r of s.flags) for (const v of r) if (v) n++;
+  return `Mines: ${n}/${s.mines}`;
+}
+
+function snapshot(s) {
+  const f = s.facts;
+  return {
+    w: s.w, h: s.h, mines: s.mines,
+    state: s.state,
+    status: statusText(s),
+    labels: rows(s, (x, y) => (s.labels[y][x] === null ? "." : String(s.labels[y][x]))),
+    flags: rows(s, (x, y) => (s.flags[y][x] ? "F" : s.unsure[y][x] ? "?" : ".")),
+    hints: rows(s, (x, y) => {
+      const i = f.index[y][x];
+      if (i === null) return ".";
+      return f.canMine[i] && f.canSafe[i] ? "U" : f.canMine[i] ? "M" : "S";
+    }),
+    mineMap: s.mineMap ? rows(s, (x, y) => (s.mineMap[y][x] ? "*" : ".")) : null,
+    death: s.death,
+    canUndo: s.state === "DEAD",
+    hint: s.hintShown ? s.hint : null,
+    asked: s.asked.slice(),
+  };
+}
+
+return { START, PRESETS, HINT_MS, MESSAGES, createState, mineMap, flood, step, statusText, snapshot };
+})();
+
+const { PRESETS, createState, step, snapshot } = __mod0;
+const { recordedLayouts } = __mod1;
+    document.documentElement.dataset.ready = "1";
+
+    const CELL = 30;
+    const INK = { 1: "#5fb3ff", 2: "#7ed37a", 3: "#ff7f6b", 4: "#b48cff", 5: "#ffb35c", 6: "#4fd6d0", 7: "#f2f2f2", 8: "#9aa7ad" };
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const statusEl = document.getElementById("status");
+    const messageEl = document.getElementById("message");
+    const undoBtn = document.getElementById("undo");
+    const flagBtn = document.getElementById("flagmode");
+    const live = document.getElementById("live");
+    const set = (el, v) => { const s = String(v); if (el.textContent !== s) el.textContent = s; };
+
+    const state = createState();
+    // the play page picks its own layout for each question; a driver that sets window.__case (a recording:
+    // { tape, shapes }) replays the original's random numbers and layouts instead, checked like the runner checks them
+    const REC = window.__case && Array.isArray(window.__case.tape) ? window.__case : null;
+    let used = 0;
+    const env = REC
+      ? { rng: () => { if (used >= REC.tape.length) throw new Error("tape used up"); return REC.tape[used++]; },
+          layout: recordedLayouts(Array.isArray(REC.shapes) ? REC.shapes : [], () => state.labels).layout }
+      : { rng: Math.random, layout: (ask, facts, x, y) => ({ cells: facts.pick(ask, x, y, Math.random) ?? [], note: null }) };
+    let size = 1, flagMode = false, last = performance.now();
+    // the time since the last action passes first, then the action at that moment: a hint pressed after a long idle
+    // spell starts its timer now instead of running out inside the same step
+    const act = (action) => {
+      const now = performance.now(), dt = Math.round(now - last);
+      last = now;
+      if (dt > 0) step(state, { dt, action: null }, env);
+      if (action) step(state, { dt: 0, action }, env);
+      render();
+    };
+
+    const sizes = document.getElementById("sizes");
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.textContent = `${p.w} × ${p.h} · ${p.mines}`;
+      b.setAttribute("aria-pressed", String(i === size));
+      b.addEventListener("click", () => {
+        size = i;
+        sizes.querySelectorAll("button").forEach((o, j) => o.setAttribute("aria-pressed", String(j === i)));
+        act({ type: "new", ...PRESETS[size] });
+      });
+      sizes.appendChild(b);
+    });
+    document.getElementById("new").addEventListener("click", () => act({ type: "new", ...PRESETS[size] }));
+    document.getElementById("hint").addEventListener("click", () => act({ type: "hint" }));
+    undoBtn.addEventListener("click", () => act({ type: "undo" }));
+    flagBtn.addEventListener("click", () => { flagMode = !flagMode; flagBtn.setAttribute("aria-pressed", String(flagMode)); });
+
+    function tile(px, py, raised) {
+      ctx.fillStyle = raised ? "#33464f" : "#1c262c";
+      ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+      if (raised) {
+        ctx.fillStyle = "#41575f";
+        ctx.fillRect(px + 1, py + 1, CELL - 2, 3);
+        ctx.fillStyle = "#26343b";
+        ctx.fillRect(px + 1, py + CELL - 4, CELL - 2, 3);
+      }
+    }
+    function pennant(px, py) {
+      ctx.fillStyle = "#d8e3e6";
+      ctx.fillRect(px + 11, py + 7, 2, 17);
+      ctx.fillStyle = "#ff8a3d";
+      ctx.beginPath();
+      ctx.moveTo(px + 13, py + 7); ctx.lineTo(px + 23, py + 11.5); ctx.lineTo(px + 13, py + 16); ctx.closePath();
+      ctx.fill();
+    }
+    function mine(px, py, color) {
+      const cx = px + CELL / 2, cy = py + CELL / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(cx, cy, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 10, cy - Math.sin(a) * 10); ctx.lineTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10); ctx.stroke();
+      }
+    }
+    // after a loss, a corner mark says what the numbers allowed: green safe, amber either, red mine
+    const FACT = { S: "#6fcf6a", U: "#e8b64a", M: "#e8604c" };
+
+    function render() {
+      const s = snapshot(state);
+      canvas.width = s.w * CELL;
+      canvas.height = s.h * CELL;
+      ctx.fillStyle = "#0f1519";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+        const px = x * CELL, py = y * CELL, l = s.labels[y][x], m = s.mineMap && s.mineMap[y][x] === "*";
+        if (l !== ".") {
+          tile(px, py, false);
+          if (l !== "0") { ctx.fillStyle = INK[l]; ctx.fillText(l, px + CELL / 2, py + CELL / 2 + 1); }
+          continue;
+        }
+        const dead = s.death && s.death[0] === x && s.death[1] === y;
+        if (dead) { ctx.fillStyle = "#7a2a22"; ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2); }
+        else tile(px, py, true);
+        if (m) mine(px, py, s.state === "WIN" ? "#8bd17c" : dead ? "#ffd2c8" : "#0c1114");
+        else if (s.flags[y][x] === "F") pennant(px, py);
+        else if (s.flags[y][x] === "?") { ctx.fillStyle = "#c9d6da"; ctx.fillText("?", px + CELL / 2, py + CELL / 2 + 1); }
+        if (s.state === "DEAD" && s.hints[y][x] !== ".") {
+          ctx.fillStyle = FACT[s.hints[y][x]];
+          ctx.beginPath(); ctx.arc(px + CELL - 7, py + 7, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      set(statusEl, s.status);
+      statusEl.classList.toggle("won", s.state === "WIN");
+      statusEl.classList.toggle("lost", s.state === "DEAD");
+      set(messageEl, s.hint ?? "");
+      undoBtn.disabled = !s.canUndo;
+      set(live, s.hint ? `${s.status}. ${s.hint}` : s.status);
+    }
+
+    // the cell under the pointer, or null on the canvas's edge pixels (a scaled canvas can round to -1 or w)
+    const cellAt = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const x = Math.floor(((e.clientX - r.left) * canvas.width) / r.width / CELL), y = Math.floor(((e.clientY - r.top) * canvas.height) / r.height / CELL);
+      return x >= 0 && x < state.w && y >= 0 && y < state.h ? [x, y] : null;
+    };
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 1 || e.button === 2) e.preventDefault();
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      if (e.button === 1) act({ type: "chord", x, y });
+      else if (e.button === 2) act({ type: "flag", x, y });
+    });
+    canvas.addEventListener("click", (e) => {
+      const at = cellAt(e);
+      if (!at) return;
+      const [x, y] = at;
+      const s = snapshot(state);
+      if (s.labels[y][x] !== ".") act({ type: "chord", x, y });
+      else act({ type: flagMode ? "flag" : "reveal", x, y });
+    });
+    // the hint message hides after a second
+    if (!REC) setInterval(() => { if (state.hideAt.length) act(null); }, 100);
+    else window.__rea = {
+      // one input of a recorded case: { dt, action }
+      step(inp) { step(state, inp, env); render(); return snapshot(state); },
+      snapshot: () => snapshot(state),
+      tapeUsed: () => used,
+    };
+    render();
+  
+})();
+</script>
+</body>
+</html>

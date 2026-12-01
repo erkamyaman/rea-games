@@ -12,6 +12,12 @@ fewer numbers than the original used fails.
 **The original is never edited.** It runs as downloaded; only its clock, its random numbers and its browser surface are
 replaced from outside. A recording of a patched game proves nothing about the real one.
 
+**An arbitrary choice made by a library is recorded like a random number.** Cruel Mines asks a SAT solver (MiniSat,
+compiled to JavaScript) for any mine layout that fits the board, and which one it returns depends on the exact clause
+text and the solver's search, not on the rules (`games/cruel-mines/GAME.md` has the measurement). A port could only
+match it by rebuilding that text and running the same solver. So the case holds each layout the solver returned
+(`shapes`), the port reads them back in order, and it must check each one against its own rules before using it.
+
 **Random numbers that cannot change play get their own stream.** Clouds and stars in Dino draw from `Math.random` too.
 The recorder tells the callers apart (by stack) and gives the cosmetic ones a separate generator, so the port does not
 have to copy drawing code to stay in step. Each game's `GAME.md` says what was split and shows the trace does not change

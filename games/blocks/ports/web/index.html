@@ -148,11 +148,12 @@ import { Blocks, W, H, cellsOf } from "./blocks.mjs";
     }
   }
 
-  // ---- input
+  // ---- input: Ctrl, Cmd and Alt shortcuts (back, bookmark, select all) belong to the browser, not the game
+  const shortcut = (e) => e.ctrlKey || e.metaKey || e.altKey;
   const MAP = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Escape: "esc", " ": "space" };
   document.addEventListener("keydown", (e) => {
     const k = MAP[e.key];
-    if (!k) return;
+    if (!k || shortcut(e)) return;
     e.preventDefault();
     press(k);
   });
