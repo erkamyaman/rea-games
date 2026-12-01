@@ -10,6 +10,10 @@ import { loadPlaywright } from "../../lib/playwright.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ORIGINAL = path.join(here, "../../originals/rocks/index.html");
+
+// Stands in for vector_battle_regular.typeface.js (see openOriginal): printable ASCII, no outlines, 1045 units wide.
+const STUB_GLYPHS = Object.fromEntries(Array.from({ length: 95 }, (_, i) => [String.fromCharCode(32 + i), { ha: 1045 }]));
+const STUB_FACE = `vector_battle = ${JSON.stringify({ glyphs: STUB_GLYPHS, resolution: 1000 })};`;
 export const T0 = 1000000; // the fake clock's start, in ms (the port uses the same)
 export const KEYCODES = { space: 32, left: 37, up: 38, right: 39, down: 40, f: 70, g: 71, h: 72, m: 77, p: 80 };
 // game.js lines whose Math.random only changes the drawing: the exhaust flicker and Explosion's five lines
@@ -120,7 +124,14 @@ export async function openOriginal({ seed = 1, visualSeed, headless = true } = {
     // a new context per case: nothing is kept between pages. The page's own canvas is 780 x 540.
     const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
     page = await context.newPage();
-    await page.route("**/*", (route) => (route.request().url().startsWith("file:") ? route.continue() : route.abort()));
+    // The page's typeface file (the Vector Battle font) is not vendored: its author lists it as free for personal use
+    // only. A stub face stands in, with every printable character as an empty glyph of the font's own advance, so
+    // the text code runs as before and draws nothing. Text is not game state; the recorded cases came out the same.
+    await page.route("**/*", (route) => {
+      const url = route.request().url();
+      if (url.endsWith("/vector_battle_regular.typeface.js")) return route.fulfill({ contentType: "text/javascript", body: STUB_FACE });
+      return url.startsWith("file:") ? route.continue() : route.abort();
+    });
     await page.addInitScript(install, { seed, visualSeed: vSeed, T0, KEYCODES, COSMETIC_LINES });
     await page.goto(pathToFileURL(ORIGINAL).href, { waitUntil: "load" });
     await page.waitForFunction(() => window.__rocks.ready(), null, { timeout: 10000 });

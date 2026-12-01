@@ -1,10 +1,12 @@
 # Rocks: behavior spec
 
 Original: [dmcinnes/HTML5-Asteroids](https://github.com/dmcinnes/HTML5-Asteroids) (MIT, Doug McInnes), vendored
-unmodified in `originals/rocks` (`game.js` the whole game, `index.html` the page, jQuery 1.4.1, a typeface file for the
-text, `ipad.js` touch controls, two sound effects). The port in `ports/web/rocks.mjs` was written from this page and
-from reading the original's rules, not by translating them line by line. The rebuild is called "rocks": Asteroids is a
-trademark of its owner.
+unmodified in `originals/rocks` (`game.js` the whole game, `index.html` the page, jQuery 1.4.1, `ipad.js` touch
+controls, two sound effects). The page's typeface file (the Vector Battle font) is left out, as its author lists it as
+free for personal use only; the driver serves a stub face with empty glyphs in its place, and re-recording all 12 cases
+with it gave byte-identical files. The port in `ports/web/rocks.mjs` was written from this page and from reading the
+original's rules, not by translating them line by line. The rebuild is called "rocks": Asteroids is a trademark of its
+owner.
 
 ## What was recorded
 
@@ -214,7 +216,7 @@ any body (that matters to the saucer's count).
 
 ## Not modelled, and why that is safe
 
-- **Drawing**: the screen, the text (the typeface file), the lives display, the grid overlay (`g`) and the frame counter
+- **Drawing**: the screen, the text (a stub face while recording, see above), the lives display, the grid overlay (`g`) and the frame counter
   (`f`) only draw. The canvas state they leave matters only through the transform after an error, which is modelled.
 - **Sound** (`m` and the two effects): nothing reads it.
 - **The exhaust flicker and the explosion lines** use the cosmetic stream; the `--visual` check shows play does not

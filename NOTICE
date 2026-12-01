@@ -25,11 +25,13 @@ They stay under their own licences, and each folder keeps its licence file:
                           package-lock.json, .all-contributorsrc and a Thumbs.db file are left out too.
   games/mines/vendor      jQuery 1.8.3, (c) 2012 jQuery Foundation, MIT https://jquery.com
   originals/rocks         HTML5-Asteroids, (c) 2010 Doug McInnes, MIT https://github.com/dmcinnes/HTML5-Asteroids
-                          It ships jQuery 1.4.1, (c) 2010 John Resig, MIT or GPL-2.0 (used under MIT); the typeface
-                          file vector_battle_regular.typeface.js, a conversion of the Vector Battle font, (c) 1999 ck!
-                          (Freaky Fonts), freeware; and two sound effects from The Freesound Project:
+                          It ships jQuery 1.4.1, (c) 2010 John Resig, MIT or GPL-2.0 (used under MIT), and two sound
+                          effects from The Freesound Project:
                           39459__THE_bizniss__laser.wav by THE_bizniss, CC BY 3.0, and
                           51467__smcameron__missile_explosion.wav by smcameron, CC BY 4.0. The rebuild uses none of them.
+                          Its typeface file (vector_battle_regular.typeface.js, the Vector Battle font, (c) 1999 ck!)
+                          is left out: its author lists it as free for personal use only. The recorder serves a stub
+                          face in its place (games/rocks/driver.mjs); text is not game state.
   originals/cruel-mines   kaboom, (c) 2019 Paweł Marczewski, MIT       https://github.com/pwmarcz/kaboom
                           Its lib/minisat.js is MiniSat compiled to JavaScript, (c) 2003-2006 Niklas Een and
                           Niklas Sorensson, (c) 2007-2010 Niklas Sorensson, MIT (header in the file); its
