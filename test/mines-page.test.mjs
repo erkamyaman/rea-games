@@ -56,6 +56,14 @@ function openPage(html) {
 }
 
 for (const [name, read] of Object.entries(pages)) {
+  test(`${name}: has a main landmark and an h1 heading`, () => {
+    const html = read();
+    assert.match(html, /<main\b[^>]*>[\s\S]*<h1>Mines<\/h1>[\s\S]*<\/main>/);
+    assert.match(html, /<main\b[^>]*>[\s\S]*<canvas id="board"[\s\S]*<\/main>/);
+    assert.match(html, /<main\b[^>]*>[\s\S]*id="live"[\s\S]*<\/main>/);
+    assert.equal(html.match(/<main\b/g)?.length, 1);
+  });
+
   test(`${name}: the board is an image with a label and the live region is polite`, () => {
     const html = read();
     assert.match(html, /<canvas id="board"[^>]* role="img" aria-label="Mines board"/);
