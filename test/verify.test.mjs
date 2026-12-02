@@ -269,6 +269,26 @@ test("a port without a usable cmd names the game.json, the port and the missing 
   }
 });
 
+test("a port with an unusable build names the game.json and port", () => {
+  const root = makeRoot({ a: { web: { cmd: ["node", "port.mjs"] }, string: { cmd: ["node", "port.mjs"] } } });
+  const gameJson = path.join(root, "games", "a", "game.json");
+  const meta = JSON.parse(fs.readFileSync(gameJson, "utf8"));
+  meta.ports.string.build = "cargo build --release";
+  meta.ports.empty = { build: [], cmd: ["node", "port.mjs"] };
+  fs.writeFileSync(gameJson, JSON.stringify(meta));
+  try {
+    const results = verifyGames(root, ["a"], null, quiet);
+    const why = 'has a "build" that is not a non-empty array, such as ["cargo", "build", "--release"]';
+    assert.deepEqual(results.map((r) => [r.port, r.error]), [
+      ["empty", `the empty port in games/a/game.json ${why}`],
+      ["string", `the string port in games/a/game.json ${why}`],
+      ["web", undefined],
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a missing Godot names the binary and points to REA_GODOT", () => {
   const root = makeRoot({ a: { godot: { cmd: ["godot", "--headless"] } } });
   const saved = process.env.REA_GODOT;
