@@ -108,17 +108,38 @@ for (const [name, read] of Object.entries(pages)) {
     assert.deepEqual(page.at(), [1, 2, "hidden"]);
   });
 
-  test(`${name}: Enter reveals the cursor cell (the first one is safe), Space too`, () => {
+  for (const k of ["Enter", " "]) {
+    test(`${name}: ${k === " " ? "Space" : k} reveals the cursor cell (the first one is safe)`, () => {
+      const page = openPage(read());
+      page.focus();
+      for (let i = 0; i < 5; i++) { page.key("ArrowRight"); page.key("ArrowDown"); }
+      assert.deepEqual(page.at(), [6, 6, "hidden"]);
+      assert.equal(page.key(k).prevented, true);
+      assert.match(page.at()[2], /^(empty|[1-8])$/, "the first reveal is safe");
+      assert.equal(page.el("status").textContent, "Mines: 0/20");
+    });
+  }
+
+  test(`${name}: with Flag mode on, Enter flags instead of revealing`, () => {
+    const page = openPage(read());
+    page.el("flagmode").listeners.click();
+    page.focus();
+    page.key("ArrowDown");
+    page.key("Enter");
+    assert.deepEqual(page.at(), [2, 1, "flagged"]);
+    assert.equal(page.el("status").textContent, "Mines: 1/20");
+  });
+
+  test(`${name}: a smaller board keeps the cursor on it`, () => {
     const page = openPage(read());
     page.focus();
-    for (let i = 0; i < 5; i++) { page.key("ArrowRight"); page.key("ArrowDown"); }
-    assert.equal(page.key("Enter").prevented, true);
-    const [, , what] = page.at();
-    assert.match(what, /^(empty|[1-8])$/, "the first reveal is safe");
-    assert.equal(page.el("status").textContent, "Mines: 0/20");
-    // Space on a revealed number opens around it (a chord) and never flags it
-    page.key(" ");
-    assert.match(page.at()[2], /^(empty|[1-8])$/);
+    for (let i = 0; i < 12; i++) { page.key("ArrowRight"); page.key("ArrowDown"); }
+    assert.deepEqual(page.at().slice(0, 2), [10, 10]);
+    page.el("sizes").querySelectorAll()[0].listeners.click(); // 8 x 8
+    assert.equal(page.cols(), 8);
+    assert.deepEqual(page.at().slice(0, 2), [8, 8]);
+    page.key("ArrowRight");
+    assert.deepEqual(page.at().slice(0, 2), [8, 8], "the arrows stop at the new edge");
   });
 
   test(`${name}: F flags a hidden cell, then marks it "?", then clears it`, () => {
