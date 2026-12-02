@@ -444,6 +444,7 @@ test("a port may print its result as pretty-printed JSON, after a banner or not 
     banner: answer("Godot Engine v4.4.1.stable\n", 0),
     bannerpretty: answer("Godot Engine v4.4.1.stable\n\n", 2),
     notjson: 'process.stdout.write("hello\\n{ not json\\n");\n',
+    plain: 'process.stdout.write("hello from the port\\ntrace: [1, 2, 3]\\n");\n',
   };
   const root = makeRoot(Object.fromEntries(Object.keys(ports).map((name) => [name, { web: { cmd: ["node", "answer.mjs"] } }])));
   try {
@@ -453,7 +454,8 @@ test("a port may print its result as pretty-printed JSON, after a banner or not 
       ["pretty", 1, undefined],
       ["banner", 1, undefined],
       ["bannerpretty", 1, undefined],
-      ["notjson", 0, "port printed something that is not JSON"],
+      ["notjson", 0, "port printed something that is not JSON (Expected property name or '}' in JSON at position 2 (line 1 column 3))"],
+      ["plain", 0, 'port printed something that is not JSON: "hello from the port"'],
     ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
