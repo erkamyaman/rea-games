@@ -60,14 +60,31 @@ One step is one input: a move, `restart` or `keepPlaying`.
 
 ## Not modelled, and why that is safe
 
-Nothing is listed here yet; what the recordings leave out is under Not covered.
+- **Animations** (tiles sliding and appearing): the actuator draws them from the grid it is handed after the move is
+  already done. The game manager never reads them back, and the recording replaces the actuator.
+- **The merge "pop"**: also drawn by the actuator, from `mergedFrom`, after the merged tile's value is set.
+- **Touch handling**: the input manager turns a swipe into the same `move(direction)` call a key sends, and the
+  recording calls those handlers directly, so a swipe cannot reach a state a key press cannot.
+- **Best score kept between page loads**: the manager reads the stored best and raises it after each move, only to
+  show it beside the score. No move, merge or new tile depends on it. The recording keeps it in memory, starting at 0,
+  so a case's `best` is the best of that case.
 
 ## Coverage
 
-Nothing has been counted off the traces yet (`record.mjs` has no coverage count); the cases were built to reach the
-states listed under What was recorded.
+Read off the cases by `analyze()` in `record.mjs` (trace, inputs and tape only, independent of the port). 19 cases,
+24,044 inputs, printed by `rea-games record 2048`:
+
+| | |
+|---|---|
+| inputs | 24,003 moves, 40 restarts, 1 keep playing |
+| moves that changed nothing | 21,003 (20,167 of them after the game had ended: the random cases play on a dead board) |
+| games started / ended in game over | 59 (19 cases + 40 restarts) / 15 |
+| wins / wins followed by keep playing | 3 / 1 |
+| highest tile / highest score | 2048 / 24,028 |
+| new tiles | 3,108, of them 302 fours (value draw 0.9 or more) |
+| new tiles into the last free cell | 99, of them 10 fours |
+| most free cells at a tile added after a move | 15 |
 
 ## Not covered
 
-Animations, the tile-merge "pop", touch handling, local storage of best score between page loads, and sizes other
-than 4 (the original accepts any, the ports are fixed at 4).
+Sizes other than 4 (the original accepts any, the ports are fixed at 4).

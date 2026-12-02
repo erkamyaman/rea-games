@@ -104,19 +104,64 @@ export function buildCases() {
   return cases;
 }
 
-export async function record({ dir = here } = {}) {
+// ---- coverage read off a recorded case (trace, inputs and tape only, independent of any port)
+const same = (a, b) => a.score === b.score && a.over === b.over && a.won === b.won && a.terminated === b.terminated
+  && a.grid.every((col, x) => col.every((v, y) => v === b.grid[x][y]));
+const free = (s) => s.grid.flat().filter((v) => v === 0).length;
+export function analyze(trace, inputs, tape, { initial = null } = {}) {
+  const c = {
+    moves: 0, restarts: 0, keeps: 0, movesUnchanged: 0, movesAfterEnd: 0, games: 1, gamesOver: 0, wins: 0, winsKept: 0,
+    maxTile: 0, maxScore: 0, spawns: 0, fours: 0, spawnsIntoLastCell: 0, foursIntoLastCell: 0, maxFreeAtMoveSpawn: 0,
+  };
+  // every Math.random call is addRandomTile's: a value draw (4 when 0.9 or more), then a place draw
+  if (tape.length % 2) throw new Error(`the tape has ${tape.length} numbers, not value/place pairs`);
+  let pair = 0;
+  const spawn = (freeBefore) => {
+    const four = tape[2 * pair] >= 0.9;
+    pair++; c.spawns++;
+    if (four) c.fours++;
+    if (freeBefore === 1) { c.spawnsIntoLastCell++; if (four) c.foursIntoLastCell++; }
+  };
+  const start = () => { spawn(16); spawn(15); };
+  if (!initial) start(); // a saved game is restored without new tiles
+  const look = (s) => { c.maxTile = Math.max(c.maxTile, ...s.grid.flat()); c.maxScore = Math.max(c.maxScore, s.score); };
+  look(trace[0]);
+  for (let f = 1; f < trace.length; f++) {
+    const p = trace[f - 1], s = trace[f], i = inputs[f - 1];
+    if (i.t === "move") {
+      c.moves++;
+      if (p.terminated) c.movesAfterEnd++;
+      if (same(p, s)) c.movesUnchanged++;
+      // a move that changed the board added a tile into one of the cells left free after the move
+      else { const before = free(s) + 1; spawn(before); c.maxFreeAtMoveSpawn = Math.max(c.maxFreeAtMoveSpawn, before); }
+    } else if (i.t === "restart") { c.restarts++; c.games++; start(); }
+    else if (i.t === "keep") { c.keeps++; if (p.won && p.terminated && !s.terminated) c.winsKept++; }
+    if (s.over && !p.over) c.gamesOver++;
+    if (s.won && !p.won) c.wins++;
+    look(s);
+  }
+  if (2 * pair !== tape.length) throw new Error(`${pair} tiles were added, but the tape holds ${tape.length / 2} value/place pairs`);
+  return c;
+}
+
+export async function record({ dir = here, log = console.log } = {}) {
   const cases = buildCases();
+  const total = {};
   const inputs = await stageCases(path.join(dir, "cases"), (write) => {
-    let total = 0;
+    let n = 0;
     for (const c of cases) {
       const inputs = c.inputs ?? makeInputs(c.kind, c.seed, c.n);
       const { tape, trace } = runOriginal({ seed: c.seed, initial: c.initial, inputs });
       write(`${c.name}.json`, JSON.stringify({ game: "2048", name: c.name, initial: c.initial ?? null, tape, inputs, trace }));
-      total += inputs.length;
+      const a = analyze(trace, inputs, tape, { initial: c.initial });
+      for (const [k, v] of Object.entries(a)) total[k] = k.startsWith("max") ? Math.max(total[k] ?? 0, v) : (total[k] ?? 0) + v;
+      log(`${c.name.padEnd(22)} moves ${String(a.moves).padStart(5)} unchanged ${String(a.movesUnchanged).padStart(4)} games ${a.games} over ${a.gamesOver} won ${a.wins} max tile ${a.maxTile}`);
+      n += inputs.length;
     }
-    return total;
+    return n;
   });
-  return { cases: cases.length, inputs };
+  log("total " + JSON.stringify(total));
+  return { cases: cases.length, inputs, coverage: total };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(await record());
