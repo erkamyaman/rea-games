@@ -2,7 +2,7 @@
 
 What works today and how it was checked. Numbers are what `node bin/rea-games.mjs verify all` printed on the day this
 was written (Linux container, Node 22, Chromium from Playwright). Nothing here was run on macOS. Sections measured on Windows say so (Bricks, Paddles,
-Cruel Mines, Snake and the 2048 Unity port).
+Cruel Mines, Snake, Rocks and the 2048 Unity port).
 
 ## Verified
 

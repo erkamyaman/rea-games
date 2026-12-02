@@ -34,9 +34,47 @@ test("STATUS counts the paddle hits with spin the way GAME.md does", () => {
 test("STATUS lists every Windows-measured section in its opening", () => {
   const status = read("docs/STATUS.md");
   const opening = status.split("\n## ")[0].replace(/\s+/g, " ");
-  const sections = status.split(/\n(?=## )/).filter((s) => /Measured on Windows|measured on Windows|Checked on Windows/.test(s));
-  assert.ok(sections.length > 0);
-  for (const name of ["Bricks", "Paddles", "Cruel Mines", "Snake", "2048 Unity port"]) assert.ok(opening.includes(name), `${name} is not in the opening list`);
+  const sections = status.split(/\n(?=## )/).slice(1).filter((s) => /(Measured|measured|Checked) on Windows/.test(s));
+  // the name is the heading without its part in brackets: "## Rocks (space rocks)" gives "Rocks"
+  const names = sections.map((s) => s.match(/^## (.*)/)[1].replace(/\s*\(.*\)\s*$/, ""));
+  assert.ok(names.length >= 6, names.join(", "));
+  for (const name of names) assert.ok(opening.includes(name), `${name} is not in the opening list`);
+});
+
+// The README play table has one row per game, found by its play link; its first cell (without brackets) is the name.
+function playRows() {
+  const readme = read("README.md");
+  const rows = {};
+  for (const g of fs.readdirSync(path.join(root, "games"))) {
+    const row = readme.split("\n").find((l) => l.startsWith("| ") && l.includes(`/play/${g}.html`));
+    if (row) rows[g] = { row, name: row.split("|")[1].trim().replace(/\s*\(.*\)$/, "") };
+  }
+  return { readme, rows };
+}
+const gameJson = (g) => JSON.parse(read(`games/${g}/game.json`));
+const withWeb = fs.readdirSync(path.join(root, "games")).filter((g) => fs.existsSync(path.join(root, "games", g, "game.json")) && gameJson(g).ports.web);
+
+test("the README Engines table's Web row names every game with a web port", () => {
+  const { readme, rows } = playRows();
+  const web = readme.split("\n").find((l) => l.startsWith("| Web "));
+  assert.ok(web, "no Web row in the Engines table");
+  assert.ok(withWeb.length >= 10, withWeb.join(", "));
+  for (const g of withWeb) {
+    assert.ok(rows[g], `${g} has no row in the README play table`);
+    assert.ok(web.includes(rows[g].name), `${rows[g].name} is not in the Web row`);
+  }
+});
+
+test("the README play table names every port a game has", () => {
+  const { rows } = playRows();
+  const word = { web: "web", godot: "Godot", bevy: "Bevy", unity: "Unity" };
+  for (const g of withWeb) {
+    const verified = rows[g].row.split("|")[4];
+    for (const port of Object.keys(gameJson(g).ports)) {
+      assert.ok(word[port], `no README word for the ${port} port of ${g}`);
+      assert.ok(verified.includes(word[port]), `${rows[g].name}'s play table row does not name its ${word[port]} port`);
+    }
+  }
 });
 
 test("NOTICE says where an original keeps its licence when it is not the folder root", () => {
