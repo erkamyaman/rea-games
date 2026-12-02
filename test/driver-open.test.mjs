@@ -47,7 +47,7 @@ function open(game, env) {
   return { ...r, events };
 }
 
-for (const game of ["blocks", "canvas-bird", "dino", "mines"]) {
+for (const game of ["blocks", "canvas-bird", "dino", "mines", "rocks"]) {
   test(`${game}: the browser is closed when the page fails to load, and the process has nothing left open`, () => {
     const r = open(game, { FAKE_FAIL: "goto" });
     assert.equal(r.error, undefined, "the process must end by itself (a server left open keeps it alive)");
@@ -61,7 +61,10 @@ for (const game of ["blocks", "canvas-bird", "dino", "mines"]) {
     assert.equal(r.error, undefined);
     assert.match(r.stdout, /threw page\.goto failed/);
   });
+}
 
+// Rocks checks the canvas size right after loading, which the stand-in cannot answer, so it is left out here.
+for (const game of ["blocks", "canvas-bird", "dino", "mines"]) {
   test(`${game}: opens, and close() closes the browser`, () => {
     const r = open(game, {});
     assert.equal(r.error, undefined);
