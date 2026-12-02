@@ -19,7 +19,8 @@ test("a move that changes nothing, a merge and a restart, played by the original
   assert.equal(c.moves, 2);
   assert.equal(c.movesUnchanged, 1);
   assert.equal(c.restarts, 1);
-  assert.equal(c.games, 2);
+  // the saved board is restored, not started; the restart starts a game
+  assert.deepEqual([c.games, c.restored], [1, 1]);
   assert.equal(c.gamesOver, 0);
   assert.equal(c.wins, 0);
   assert.equal(c.maxScore, 4);
@@ -34,7 +35,7 @@ test("a game started fresh counts its two first tiles", () => {
   const inputs = [{ t: "move", d: 0 }];
   const { tape, trace } = runOriginal({ seed: 3, inputs });
   const c = analyze(trace, inputs, tape);
-  assert.equal(c.games, 1);
+  assert.deepEqual([c.games, c.restored], [1, 0]);
   assert.equal(c.spawns, tape.length / 2);
   assert.ok(c.spawns === 2 || c.spawns === 3);
 });

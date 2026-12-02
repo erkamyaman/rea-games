@@ -110,7 +110,7 @@ const same = (a, b) => a.score === b.score && a.over === b.over && a.won === b.w
 const free = (s) => s.grid.flat().filter((v) => v === 0).length;
 export function analyze(trace, inputs, tape, { initial = null } = {}) {
   const c = {
-    moves: 0, restarts: 0, keeps: 0, movesUnchanged: 0, movesAfterEnd: 0, games: 1, gamesOver: 0, wins: 0, winsKept: 0,
+    moves: 0, restarts: 0, keeps: 0, movesUnchanged: 0, movesAfterEnd: 0, games: initial ? 0 : 1, restored: initial ? 1 : 0, gamesOver: 0, wins: 0, winsKept: 0,
     maxTile: 0, maxScore: 0, spawns: 0, fours: 0, spawnsIntoLastCell: 0, foursIntoLastCell: 0, maxFreeAtMoveSpawn: 0,
   };
   // every Math.random call is addRandomTile's: a value draw (4 when 0.9 or more), then a place draw
@@ -160,7 +160,6 @@ export async function record({ dir = here, log = console.log } = {}) {
     }
     return n;
   });
-  log("total " + JSON.stringify(total));
   return { cases: cases.length, inputs, coverage: total };
 }
 

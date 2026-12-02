@@ -65,8 +65,8 @@ One step is one input: a move, `restart` or `keepPlaying`.
 - **The merge "pop"**: also drawn by the actuator, from `mergedFrom`, after the merged tile's value is set.
 - **Touch handling**: the input manager turns a swipe into the same `move(direction)` call a key sends, and the
   recording calls those handlers directly, so a swipe cannot reach a state a key press cannot.
-- **Best score kept between page loads**: the manager reads the stored best and raises it after each move, only to
-  show it beside the score. No move, merge or new tile depends on it. The recording keeps it in memory, starting at 0,
+- **Best score kept between page loads**: the manager reads the stored best and raises it each time it hands the
+  board to the actuator (at the start, on a restart and after a move that changed the board), only to show it. No move, merge or new tile depends on it. The recording keeps it in memory, starting at 0,
   so a case's `best` is the best of that case.
 
 ## Coverage
@@ -77,8 +77,8 @@ Read off the cases by `analyze()` in `record.mjs` (trace, inputs and tape only, 
 | | |
 |---|---|
 | inputs | 24,003 moves, 40 restarts, 1 keep playing |
-| moves that changed nothing | 21,003 (20,167 of them after the game had ended: the random cases play on a dead board) |
-| games started / ended in game over | 59 (19 cases + 40 restarts) / 15 |
+| moves that changed nothing | 21,003; 20,167 of them after the game had ended, mostly the corner and random cases pressing on after game over (19,359), and 420 on a won board nobody chose to keep playing |
+| games started / saved games restored / ended in game over | 54 (14 cases start fresh, 40 restarts) / 5 / 15 |
 | wins / wins followed by keep playing | 3 / 1 |
 | highest tile / highest score | 2048 / 24,028 |
 | new tiles | 3,108, of them 302 fours (value draw 0.9 or more) |
