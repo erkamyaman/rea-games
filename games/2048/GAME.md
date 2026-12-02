@@ -66,8 +66,9 @@ One step is one input: a move, `restart` or `keepPlaying`.
 - **Touch handling**: the input manager turns a swipe into the same `move(direction)` call a key sends, and the
   recording calls those handlers directly, so a swipe cannot reach a state a key press cannot.
 - **Best score kept between page loads**: the manager reads the stored best and raises it each time it hands the
-  board to the actuator (at the start, on a restart and after a move that changed the board), only to show it. No move, merge or new tile depends on it. The recording keeps it in memory, starting at 0,
-  so a case's `best` is the best of that case.
+  board to the actuator (at the start, on a restart and after a move that changed the board), only to show it. No
+  move, merge or new tile depends on it. The recording keeps it in memory, starting at 0, so a case's `best` is the
+  best of that case.
 
 ## Coverage
 
