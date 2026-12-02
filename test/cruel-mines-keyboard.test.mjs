@@ -172,4 +172,21 @@ for (const [name, read] of Object.entries(pages)) {
     page.focus();
     for (const k of ["Tab", "Escape", "x"]) assert.equal(page.key(k).prevented, false, k);
   });
+
+  test(`${name}: a mouse press moves the cursor to the pressed cell, so the keys act on it`, () => {
+    const page = openPage(read());
+    page.focus();
+    const at = (x, y, button) => ({ button, clientX: x * 30 + 1, clientY: y * 30 + 1, preventDefault() {} });
+    page.board.listeners.mousedown(at(6, 2, 2));
+    assert.deepEqual(page.at(), [3, 7, "flagged"]);
+    page.key("f");
+    assert.deepEqual(page.at(), [3, 7, "marked with a question mark"], "F acted on the right-clicked cell");
+    page.key("f");
+    page.board.listeners.mousedown(at(4, 5, 0));
+    assert.deepEqual(page.at(), [6, 5, "hidden"], "a left press moves the cursor before the click lands");
+    page.board.listeners.click(at(4, 5, 0));
+    assert.match(page.at()[2], /^(empty|[1-8])$/);
+    page.key("ArrowRight");
+    assert.deepEqual(page.at().slice(0, 2), [6, 6], "the arrows go on from the pressed cell");
+  });
 }

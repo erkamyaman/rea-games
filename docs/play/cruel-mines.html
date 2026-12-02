@@ -711,8 +711,10 @@ const { recordedLayouts } = __mod1;
       const at = cellAt(e);
       if (!at) return;
       const [x, y] = at;
+      cursor = { x, y };
       if (e.button === 1) act({ type: "chord", x, y });
       else if (e.button === 2) act({ type: "flag", x, y });
+      else render();
     });
     // a left click (or Enter): open around a number, else reveal, or flag with Flag mode on
     const primary = (x, y) => {

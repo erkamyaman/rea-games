@@ -16,7 +16,7 @@ const FAKE = `
 const fs = require("node:fs");
 const log = (s) => fs.appendFileSync(process.env.FAKE_LOG, s + "\\n");
 const page = () => new Proxy({}, { get: (_, k) => (k === "then" ? undefined : async () => { if (k === process.env.FAKE_FAIL) throw new Error("page." + k + " failed"); return k === "evaluate" ? 600 : undefined; }) });
-const browser = () => ({ newPage: async () => page(), newContext: async () => ({ newPage: async () => page() }), close: async () => { log("closed"); if (process.env.FAKE_CLOSE_FAILS) throw new Error("close failed"); } });
+const browser = () => ({ newPage: async () => page(), newContext: async () => ({ newPage: async () => page(), route: async () => {} }), close: async () => { log("closed"); if (process.env.FAKE_CLOSE_FAILS) throw new Error("close failed"); } });
 module.exports = { chromium: { launch: async () => { log("launched"); return browser(); } } };
 `;
 
@@ -47,7 +47,7 @@ function open(game, env) {
   return { ...r, events };
 }
 
-for (const game of ["blocks", "canvas-bird", "dino", "mines", "rocks"]) {
+for (const game of ["blocks", "bricks", "canvas-bird", "cruel-mines", "dino", "mines", "paddles", "rocks", "snake"]) {
   test(`${game}: the browser is closed when the page fails to load, and the process has nothing left open`, () => {
     const r = open(game, { FAKE_FAIL: "goto" });
     assert.equal(r.error, undefined, "the process must end by itself (a server left open keeps it alive)");

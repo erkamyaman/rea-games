@@ -54,7 +54,11 @@ function openPage(html) {
     performance: { now: () => 0 },
     setInterval() {},
   });
-  const click = (x, y, button = 0) => board.listeners.mouseup({ button, clientX: x * CELL + 1, clientY: y * CELL + 1 });
+  const cursor = { x: 0, y: 0 };
+  const click = (x, y, button = 0) => {
+    board.listeners.mouseup({ button, clientX: x * CELL + 1, clientY: y * CELL + 1 });
+    cursor.x = x; cursor.y = y;
+  };
   const key = (k, extra = {}) => {
     const e = { key: k, ctrlKey: false, metaKey: false, altKey: false, prevented: false, preventDefault() { this.prevented = true; }, ...extra };
     board.listeners.keydown(e);
@@ -62,7 +66,6 @@ function openPage(html) {
   };
   const focus = () => board.listeners.focus();
   const blur = () => board.listeners.blur();
-  const cursor = { x: 0, y: 0 };
   const moveTo = (x, y) => {
     while (cursor.x < x) { key("ArrowRight"); cursor.x++; }
     while (cursor.x > x) { key("ArrowLeft"); cursor.x--; }
@@ -102,6 +105,7 @@ for (const [name, read] of Object.entries(pages)) {
     page.easy();
     page.click(15, 10);
     page.focus();
+    page.moveTo(0, 0);
     assert.match(page.live.textContent, /^Game on :\), 0 flags, Row 1, column 1, (hidden|flagged|empty|\d|mine)$/);
     const writes = page.live.writes;
     const left = page.key("ArrowLeft");
@@ -172,6 +176,7 @@ for (const [name, read] of Object.entries(pages)) {
     const page = openPage(read());
     page.easy();
     page.click(15, 10);
+    page.moveTo(0, 0);
     assert.deepEqual(page.strokeRects(), [], "no cursor before the board takes focus");
     page.focus();
     assert.deepEqual(page.strokeRects(), [[1.5, 1.5, 23, 23]], "cursor on the top-left tile while focused");
@@ -181,5 +186,22 @@ for (const [name, read] of Object.entries(pages)) {
     page.blur();
     assert.equal(page.strokeRects().length, drawn, "no cursor drawn after blur");
     assert.equal(page.live.textContent, "Game on :), 0 flags", "the cursor tile leaves #live on blur");
+  });
+
+  test(`${name}: a click moves the cursor to the clicked tile, so the keys act on it`, () => {
+    const page = openPage(read());
+    page.easy();
+    page.click(15, 10);
+    page.focus();
+    assert.match(page.live.textContent, /Row 11, column 16, (empty|\d)$/);
+    const hidden = page.findHidden();
+    assert.ok(hidden);
+    page.moveTo(0, 0);
+    page.click(...hidden, 2);
+    assert.equal(page.flags(), "1");
+    assert.match(page.live.textContent, new RegExp(`Row ${hidden[1] + 1}, column ${hidden[0] + 1}, flagged$`));
+    page.key("f");
+    assert.equal(page.flags(), "0", "F unflagged the clicked tile, not the one the arrows left the cursor on");
+    assert.match(page.live.textContent, new RegExp(`Row ${hidden[1] + 1}, column ${hidden[0] + 1}, hidden$`));
   });
 }

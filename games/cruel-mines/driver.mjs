@@ -150,7 +150,7 @@ export async function openOriginal({ seed = 1, headless = true, clockDrift = 0 }
     if (loaded.tape !== 0) throw new Error(`the page drew ${loaded.tape} random numbers while loading`);
     initial = loaded.state;
     check();
-  } catch (e) { await browser.close(); throw e; }
+  } catch (e) { await browser.close().catch(() => {}); throw e; }
   return {
     page,
     initial,

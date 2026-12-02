@@ -162,7 +162,7 @@ export async function openOriginal({ seed = 1, viewport = { width: 800, height: 
     check();
     if (await page.evaluate(() => window.__snakeGame.coarse())) throw new Error("the page sees a touch pointer; the recording is pinned to a desktop");
     initial = await page.evaluate(() => window.__snakeGame.state()); // the state the page's start-up leaves
-  } catch (e) { await browser.close(); throw e; }
+  } catch (e) { await browser.close().catch(() => {}); throw e; }
   const key = (k) => (k === "Space" ? " " : k);
   return {
     page,

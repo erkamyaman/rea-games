@@ -129,7 +129,7 @@ export async function openOriginal({ seed = 1, headless = true } = {}) {
     await page.waitForFunction(() => window.__paddles.ready(), null, { timeout: 10000 });
     check();
     initial = await page.evaluate(() => window.__paddles.state()); // the state the page's start-up leaves
-  } catch (e) { await browser.close(); throw e; }
+  } catch (e) { await browser.close().catch(() => {}); throw e; }
   return {
     page,
     initial,

@@ -133,7 +133,7 @@ export async function readLevels() {
   try {
     const { page } = await load(browser, 1);
     return await page.evaluate(() => window.__bricks.levels());
-  } finally { await browser.close(); }
+  } finally { await browser.close().catch(() => {}); }
 }
 
 export async function openOriginal({ seed = 1, headless = true } = {}) {
@@ -144,7 +144,7 @@ export async function openOriginal({ seed = 1, headless = true } = {}) {
     ({ page, errors } = await load(browser, seed));
     check();
     initial = await page.evaluate(() => window.__bricks.state()); // the state the page's start-up leaves
-  } catch (e) { await browser.close(); throw e; }
+  } catch (e) { await browser.close().catch(() => {}); throw e; }
   return {
     page,
     initial,
