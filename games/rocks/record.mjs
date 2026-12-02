@@ -13,6 +13,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { mulberry32 } from "../../lib/rng.mjs";
 import { firstDiff } from "../../lib/compare.mjs";
+import { stageCases } from "../../lib/stage.mjs";
 import { openOriginal, T0 } from "./driver.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -203,27 +204,21 @@ export function buildCases() {
   return cases;
 }
 
-export async function record({ only, log = () => {} } = {}) {
-  const outDir = path.join(here, "cases");
-  fs.mkdirSync(outDir, { recursive: true });
+export async function record({ only, log = () => {}, dir = here } = {}) {
   const cases = buildCases().filter((c) => !only || only.includes(c.name));
   let frames = 0, inputs = 0;
   const callers = {};
-  for (const c of cases) {
-    const res = await runCase({ seed: c.seed, player: c.make() });
-    const { tape, inputs: inp, trace } = res;
-    for (const [k, v] of Object.entries(res.callers)) callers[k] = (callers[k] || 0) + v;
-    // written beside the case first, then renamed over it: an interrupted run never leaves a half-written case. The
-    // packed copy of this case is stale once the new one is in (verify would read both), so it goes only after the
-    // rename; other cases keep theirs.
-    const file = path.join(outDir, `${c.name}.json`);
-    fs.writeFileSync(file + ".part", JSON.stringify({ game: "rocks", name: c.name, seed: c.seed, clock0: T0, tape, inputs: inp, trace }));
-    fs.renameSync(file + ".part", file);
-    fs.rmSync(file + ".gz", { force: true });
-    const a = analyze(trace, inp);
-    frames += trace.length; inputs += inp.length;
-    log(`${c.name.padEnd(16)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(5)} ${JSON.stringify(a)}`);
-  }
+  await stageCases(path.join(dir, "cases"), async (write) => {
+    for (const c of cases) {
+      const res = await runCase({ seed: c.seed, player: c.make() });
+      const { tape, inputs: inp, trace } = res;
+      for (const [k, v] of Object.entries(res.callers)) callers[k] = (callers[k] || 0) + v;
+      write(`${c.name}.json`, JSON.stringify({ game: "rocks", name: c.name, seed: c.seed, clock0: T0, tape, inputs: inp, trace }));
+      const a = analyze(trace, inp);
+      frames += trace.length; inputs += inp.length;
+      log(`${c.name.padEnd(16)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(5)} ${JSON.stringify(a)}`);
+    }
+  }, { partial: !!only });
   log("Math.random callers: " + JSON.stringify(callers));
   return { cases: cases.length, inputs, frames };
 }

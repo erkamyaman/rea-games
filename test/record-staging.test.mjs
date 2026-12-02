@@ -57,7 +57,7 @@ test("2048: re-recording replaces packed and dropped cases and reproduces the co
 // one small case per browser game
 const small = {
   blocks: "idle-wait-16ms", bricks: "idle-menu", "canvas-bird": "click-at-load-60fps", "cruel-mines": "win-8x8",
-  mines: "edges-and-screens", paddles: "idle-menu", snake: "idle-welcome",
+  mines: "edges-and-screens", paddles: "idle-menu", rocks: "idle-title", snake: "idle-welcome",
 };
 for (const [g, name] of Object.entries(small)) {
   test(`${g}: recording one case replaces only that case, packed copy included, with the committed bytes`, { skip: !chromiumHere() && "Playwright is not installed here" }, async () => {
