@@ -31,14 +31,18 @@ test("STATUS counts the paddle hits with spin the way GAME.md does", () => {
   assert.deepEqual(status.slice(1), spec.slice(1));
 });
 
+// The names in a written list such as "(Bricks, Paddles, Snake and the 2048 Unity port)", whole, so "Mines" is not
+// found inside "Cruel Mines".
+const listed = (text) => new Set(text.split(/, | and (?:the )?/).map((s) => s.trim()));
+
 test("STATUS lists every Windows-measured section in its opening", () => {
   const status = read("docs/STATUS.md");
-  const opening = status.split("\n## ")[0].replace(/\s+/g, " ");
+  const opening = listed(status.split("\n## ")[0].replace(/\s+/g, " ").match(/measured on Windows say so \(([^)]*)\)/)[1]);
   const sections = status.split(/\n(?=## )/).slice(1).filter((s) => /(Measured|measured|Checked) on Windows/.test(s));
   // the name is the heading without its part in brackets: "## Rocks (space rocks)" gives "Rocks"
   const names = sections.map((s) => s.match(/^## (.*)/)[1].replace(/\s*\(.*\)\s*$/, ""));
   assert.ok(names.length >= 6, names.join(", "));
-  for (const name of names) assert.ok(opening.includes(name), `${name} is not in the opening list`);
+  for (const name of names) assert.ok(opening.has(name), `${name} is not in the opening list`);
 });
 
 // The README play table has one row per game, found by its play link; its first cell (without brackets) is the name.
@@ -56,12 +60,13 @@ const withWeb = fs.readdirSync(path.join(root, "games")).filter((g) => fs.exists
 
 test("the README Engines table's Web row names every game with a web port", () => {
   const { readme, rows } = playRows();
-  const web = readme.split("\n").find((l) => l.startsWith("| Web "));
-  assert.ok(web, "no Web row in the Engines table");
+  const row = readme.split("\n").find((l) => l.startsWith("| Web "));
+  assert.ok(row, "no Web row in the Engines table");
+  const web = listed(row.match(/every game \(([^)]*)\)/)[1]);
   assert.ok(withWeb.length >= 10, withWeb.join(", "));
   for (const g of withWeb) {
     assert.ok(rows[g], `${g} has no row in the README play table`);
-    assert.ok(web.includes(rows[g].name), `${rows[g].name} is not in the Web row`);
+    assert.ok(web.has(rows[g].name), `${rows[g].name} is not in the Web row`);
   }
 });
 
