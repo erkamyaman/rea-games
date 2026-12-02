@@ -2,8 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { scaffold } from "../lib/scaffold.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
@@ -97,5 +99,50 @@ test("NOTICE says where an original keeps its licence when it is not the folder 
     walk(`originals/${g}`);
     assert.ok(found.length > 0, g);
     for (const f of found) assert.ok(notice.replace(/\s+/g, " ").includes(f.replace(`originals/${g}/`, "")), `${f} is not named in NOTICE`);
+  }
+});
+
+function requiredGameMdSections() {
+  const spec = read("docs/game-md.md").replace(/\r\n/g, "\n");
+  const section = spec.split("## Required sections, in order")[1].split(/\n## /)[0];
+  const headings = [...section.matchAll(/^### (.+)$/gm)].map((m) => m[1].trim());
+  assert.ok(headings.length >= 2 && headings[0].startsWith("Title"), "docs/game-md.md missing Title and Original line");
+  return headings.slice(1);
+}
+
+function checkGameMd(file, content, required) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  assert.match(lines[0], /^# .+: behavior spec$/, `${file}: first line must be "# <game>: behavior spec"`);
+  const firstSection = lines.findIndex((l) => l.startsWith("## "));
+  const intro = lines.slice(1, firstSection === -1 ? lines.length : firstSection);
+  assert.ok(intro.some((l) => l.startsWith("Original:")), `${file}: missing "Original:" line after title`);
+
+  const headings = lines.filter((l) => l.startsWith("## ")).map((l) => l.slice(3).trim());
+  let pos = 0;
+  for (const req of required) {
+    const idx = headings.indexOf(req, pos);
+    if (idx === -1) {
+      if (req.startsWith("Randomness")) continue;
+      const where = headings.includes(req) ? "out-of-order" : "missing";
+      assert.fail(`${file}: ${where} required heading "## ${req}"`);
+    }
+    pos = idx + 1;
+  }
+}
+
+test("every GAME.md and the scaffolded GAME.md keep the required sections in order", () => {
+  const required = requiredGameMdSections();
+  const games = fs.readdirSync(path.join(root, "games")).filter((g) => fs.existsSync(path.join(root, "games", g, "GAME.md")));
+  assert.ok(games.length >= 10, games.join(", "));
+  for (const g of games) {
+    const file = `games/${g}/GAME.md`;
+    checkGameMd(file, read(file), required);
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rea-games-doc-"));
+  try {
+    scaffold(tmp, "sample-game");
+    checkGameMd("scaffold(sample-game)/GAME.md", fs.readFileSync(path.join(tmp, "games/sample-game/GAME.md"), "utf8"), required);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
