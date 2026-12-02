@@ -140,7 +140,7 @@ export async function openOriginal({ seed = 1, visualSeed, headless = true } = {
     const early = await page.evaluate(() => window.__rocks.errors());
     if (early.length) throw new Error("the original threw while loading: " + early.join(" | "));
     initial = await page.evaluate(() => window.__rocks.state()); // the state the page's start-up leaves
-  } catch (e) { await browser.close(); throw e; }
+  } catch (e) { await browser.close().catch(() => {}); throw e; }
   return {
     page,
     initial,

@@ -54,8 +54,8 @@ function openPage(html) {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   const tick = (ms = 16) => { now += ms; frame(now); };
-  const send = (type, k, code, target) => {
-    const e = { key: k, code, target, repeat: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; } };
+  const send = (type, k, code, target, mods = {}) => {
+    const e = { key: k, code, target, repeat: false, ctrlKey: false, metaKey: false, altKey: false, ...mods, prevented: false, preventDefault() { this.prevented = true; } };
     for (const fn of listeners[type]) fn(e);
     return e;
   };
@@ -94,6 +94,32 @@ for (const [name, read] of Object.entries(pages)) {
     // a quick tap of a turn key: held through the next frame, let go right after it
     page.send("keydown", "ArrowLeft"); page.send("keyup", "ArrowLeft");
     assert.equal(page.game.keys.left, true);
+    page.tick();
+    assert.equal(page.game.keys.left, false);
+  });
+
+  test(`${name}: Ctrl, Cmd and Alt shortcuts go to the browser, plain keys to the game`, () => {
+    const page = openPage(read());
+    page.tick();
+    page.send("keydown", " "); page.tick(); page.send("keyup", " ");
+    for (let i = 0; i < 5; i++) page.tick();
+    for (const mod of ["ctrlKey", "metaKey", "altKey"]) {
+      // Alt+Left is Back, Alt+D the address bar; a, d and w are game keys too
+      for (const [k, code, action] of [["ArrowLeft", "ArrowLeft", "left"], ["d", "KeyD", "right"], ["w", "KeyW", "up"], ["a", "KeyA", "left"]]) {
+        const down = page.send("keydown", k, code, undefined, { [mod]: true });
+        assert.equal(down.prevented, false, `${mod}+${k} keydown must reach the browser`);
+        page.tick();
+        assert.equal(page.game.keys[action], false, `${mod}+${k} must not press ${action}`);
+        const up = page.send("keyup", k, code, undefined, { [mod]: true });
+        assert.equal(up.prevented, false, `${mod}+${k} keyup must reach the browser`);
+      }
+    }
+    const plain = page.send("keydown", "ArrowLeft", "ArrowLeft");
+    assert.equal(plain.prevented, true, "a plain Left Arrow is the game's");
+    page.tick();
+    assert.equal(page.game.keys.left, true);
+    // let go while Alt is down: the turn still stops
+    page.send("keyup", "ArrowLeft", "ArrowLeft", undefined, { altKey: true });
     page.tick();
     assert.equal(page.game.keys.left, false);
   });

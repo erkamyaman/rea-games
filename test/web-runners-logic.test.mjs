@@ -1,5 +1,5 @@
 // Run with: npm test
-// The nine web runners (games/*/ports/web/run.mjs): a case on stdin, a trace on stdout. They must refuse a tape that
+// Every web runner (games/*/ports/web/run.mjs): a case on stdin, a trace on stdout. They must refuse a tape that
 // is too short, and read stdin as bytes so that a multi-byte character split across two chunks arrives whole.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +10,15 @@ import { fileURLToPath } from "node:url";
 import { loadCases } from "../lib/verify.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const games = ["2048", "blocks", "bricks", "canvas-bird", "cruel-mines", "dino", "mines", "paddles", "snake"];
 const dirOf = (g) => path.join(root, "games", g);
 const runner = (g) => path.join(dirOf(g), "ports/web/run.mjs");
+// every game with a web runner, read from disk so a new game is checked without editing this list
+const games = fs.readdirSync(path.join(root, "games")).filter((g) => fs.existsSync(runner(g))).sort();
+
+test("the web runner list is read from disk and includes every game", () => {
+  assert.ok(games.length >= 10, games.join(", "));
+  assert.ok(games.includes("rocks"));
+});
 
 function firstCaseWithTape(g) {
   for (const f of loadCases(dirOf(g))) {

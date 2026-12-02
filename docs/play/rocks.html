@@ -786,8 +786,8 @@ const { Rocks, KEY, W, H } = __mod0;
     if (downAt.get(k) === frames) later.add(k); else game.keyUp(k);
   };
   const CODES = { ArrowLeft: KEY.left, ArrowRight: KEY.right, ArrowUp: KEY.up, " ": KEY.space, p: KEY.p, P: KEY.p, a: KEY.left, A: KEY.left, d: KEY.right, D: KEY.right, w: KEY.up, W: KEY.up };
-  // Ctrl and Cmd shortcuts belong to the browser, not the game
-  const shortcut = (e) => e.ctrlKey || e.metaKey;
+  // Ctrl, Cmd and Alt shortcuts belong to the browser, not the game (Alt+Left is Back, Alt+D the address bar)
+  const shortcut = (e) => e.ctrlKey || e.metaKey || e.altKey;
   // Space on a focused pad button presses that button (its click), not Fire
   const padSpace = (e) => e.key === " " && !!(e.target && e.target.closest && e.target.closest("#pad"));
   document.addEventListener("keydown", (e) => {
@@ -797,7 +797,7 @@ const { Rocks, KEY, W, H } = __mod0;
     if (e.repeat) return;
     press(k, e.code || e.key);
   });
-  // a key let go while Ctrl or Cmd is down still lets go, so the ship never keeps turning on its own
+  // a key let go while Ctrl, Cmd or Alt is down still lets go, so the ship never keeps turning on its own
   document.addEventListener("keyup", (e) => { const k = CODES[e.key]; if (k !== undefined) { if (!shortcut(e) && !padSpace(e)) e.preventDefault(); release(k, e.code || e.key); } });
   // touch: hold a button; the finger that pressed it owns it until it lifts. A button pressed without a pointer (a
   // screen reader, or Enter on a focused button) is a tap; a pointer tap's own click has a detail of 1 or more, so it
