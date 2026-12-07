@@ -44,7 +44,7 @@ run the bundled page's script in Node with a stand-in DOM, not in a browser.
 
 ## 2048 Bevy port
 
-`game2048-core` through `game2048-runner` is verified (spawn odds 0.9 to 0.8: 3 of 19 pass; win threshold 2048 to 4096: 16 of 19 pass). The Bevy window (2D) is locked to Bevy 0.20.1; the compile and the screenshot described here were made on Bevy 0.19, before that move; no re-run on 0.20.1 is recorded. A screenshot taken under Xvfb with software rendering shows the board and tile numbers. Keys, swipe, restart and keep-playing were not tried; only the starting board was seen. The tile colours are the web port's own dark palette, not the original's. This port replaced the earlier plain-Rust 2048 runner, which had the same logic and no window.
+`game2048-core` through `game2048-runner` is verified (spawn odds 0.9 to 0.8: 3 of 19 pass; win threshold 2048 to 4096: 16 of 19 pass). The Bevy window (2D) is locked to Bevy 0.20.1. On Windows 11 (RTX 4060), Bevy 0.20.1, rustc 1.98.0, release builds, on 2026-12-06 it was run and played: the arrow keys and WASD slide and merge tiles, a mouse drag swipes (six swipes, score 20), R restarts, and 240 key presses played a game to "GAME OVER (R)" in the window title (score 2868) and R started a new one. Not tried: the 2048 tile and K (keep playing), touch, macOS and Linux. The window shows only the board; score, best and the win and game-over messages are in the window title. The tile colours are the web port's own dark palette, not the original's. This port replaced the earlier plain-Rust 2048 runner, which had the same logic and no window.
 
 ## 2048 Unity port
 
@@ -55,12 +55,12 @@ The scene (`Assets/Scenes/Main.unity`, Unity 6000.3.13f1, IMGUI only, Active Inp
 ## Dino engine ports: what is and is not proven
 
 - Godot: logic and runner verified. Godot's JSON parser is off by one digit on some decimals, so the runner reads the case text itself. Breaking gravity failed every case. Replacing the JS-style `round` with Godot's own still passed 29/29: the recordings never hit a negative `.5` tie, so that rounding is correct by construction but not covered. The scene was run headless only; nobody looked at it.
-- Rust/Bevy: `dino-core` through `dino-runner` verified (gravity, pterodactyl speed and rounding breaks all failed). The Bevy front end (`dino-bevy`, 2D only, score in the window title) is locked to Bevy 0.20.1. It compiled on Bevy 0.19.1 and ran 25 s under Xvfb with software rendering without a panic; frames were not looked at and keys, jump, duck and restart were not tried. Bevy 0.20.1 needs a newer rustc than that build machine had, and no run on it is recorded. Building `dino-runner` does not compile Bevy; running or checking `dino-bevy` needs system packages (Wayland, udev, xkbcommon, Vulkan drivers on Linux).
+- Rust/Bevy: `dino-core` through `dino-runner` verified (gravity, pterodactyl speed and rounding breaks all failed). The Bevy front end (`dino-bevy`, 2D only, score in the window title) is locked to Bevy 0.20.1. On Windows 11 (RTX 4060), Bevy 0.20.1, rustc 1.98.0, release builds, on 2026-12-06, the window was run and played: Space (held) jumps, Down ducks (the dino shrinks to a low box), the dino crashed into a cactus and the title read "game over", Space and Enter each restart. Frames were looked at. Not tried: Up as a jump key, a long run to the speed cap, macOS and Linux. Building `dino-runner` does not compile Bevy; running or checking `dino-bevy` needs system packages (Wayland, udev, xkbcommon, Vulkan drivers on Linux).
 
 ## Canvas Bird engine ports: what is and is not proven
 
 - Godot: verified. Breaking force, jump speed and the hit-box offset made 2, 6 and 16 of 30 cases pass. Narrowing the hit window by one pixel still passed: pipes always sit at x = 1 mod 3, so that boundary is never reached by any recording (an equivalent mutant, not a check failure). The runner rebuilds JavaScript's shortest-digit number text; one tiny exponent-form value in the recording relies on Godot's own `to_float`, and it matches. The scene was smoke-tested headless only.
-- Rust/Bevy: `bird-core` through `bird-runner` verified (force, fall limit and gap breaks all failed; the same hit-window mutant survives for the same reason). The Bevy window is locked to Bevy 0.20.1; on Bevy 0.19.1 it compiled and ran 20 s under Xvfb without a crash; nobody looked at it or played it. Score is shown in the window title.
+- Rust/Bevy: `bird-core` through `bird-runner` verified (force, fall limit and gap breaks all failed; the same hit-window mutant survives for the same reason). The Bevy window is locked to Bevy 0.20.1; it was run and played on Windows 11 (RTX 4060), Bevy 0.20.1, rustc 1.98.0, release builds, on 2026-12-06: Space flaps, a script that reads the screen and presses Space got 4 pipes (score 4 in the title), the bird then crashed, a click went back to "click to start" and Space started a new round. Frames were looked at. Not tried: a touch screen, macOS and Linux. Score is shown in the window title.
 
 ## Blocks (falling blocks)
 
@@ -72,7 +72,7 @@ The scene (`Assets/Scenes/Main.unity`, Unity 6000.3.13f1, IMGUI only, Active Inp
 
 Recorded from the unmodified original (MIT) with a fake clock and its random piece bag taped: 142 games, 109 losses, 3,271 locked pieces, line clears of 1, 2, 3 and 4 rows (461, 79, 23, 20), all 28 piece/rotation pairs, 993 blocked rotations. Breaking a piece shape, the speed formula, a rotation rule or the 4-line score made `verify` fail each time on every port (for example 26, 17, 11 and 6 of 36 cases failed on the web port). The demo GIF shows 152 of 152 frames identical, and a separate run matched all 3,500 steps of a case.
 
-Gaps: the original's "second drop in the frame that loses" appears in only 3 recorded frames, and a full top row is never reached. The original has no pause. The Godot scene was smoke-tested headless only; the Bevy window compiled and one software-rendered screenshot shows the court, a piece, the next-piece preview and the score text, but no keys were sent. The game is called "blocks" because Tetris is a registered trademark; see `NOTICE`.
+Gaps: the original's "second drop in the frame that loses" appears in only 3 recorded frames, and a full top row is never reached. The original has no pause. The Godot scene was smoke-tested headless only; the Bevy window was run and played on Windows 11 (RTX 4060), Bevy 0.20.1, rustc 1.98.0, release builds, on 2026-12-06: Space starts, left, right, up and down move and rotate a piece, a pile reached the top, Space restarted and Esc ended the game back to the "SPACE to play" prompt, and R restarted. No line was cleared on screen (score 190 after dropping pieces, rows 0), and the prompt was drawn straight over the pile with no "game over" wording, so it was hard to read on a full board. The window now draws a dark panel behind the prompt (played to a full pile again after the change with key presses sent to the window: the prompt reads over the pile, which shows through the panel at the edges). The window still has no "game over" wording: `blocks-core` does not say whether the game was lost. Not tried: macOS and Linux. The game is called "blocks" because Tetris is a registered trademark; see `NOTICE`.
 
 ## Bricks (brick breaking)
 
@@ -203,6 +203,22 @@ opened from `file://` and played in headless Chromium (12 s of turning, thrust a
 width start with the Fire button) with no console errors. Gaps: the saucer hit while testing an old outline, two errors
 in one page, touch controls of the original and any canvas size other than 780 x 540 are not recorded, and there is no
 Godot or Bevy port yet. The game is called "rocks" because Asteroids is a trademark; see `NOTICE`.
+
+## Capacitor app (Android)
+
+`apps/capacitor` wraps the 2048, Dino, Canvas Bird and Blocks play pages in a Capacitor 9 app. `scripts/sync-web.mjs` copies
+`docs/play/*.html` into `www/` byte for byte (`test/capacitor-sync.test.mjs` checks that), and a start page lists the four games, so
+`verify all --port web` (all 10 games identical on 2026-12-06) covers the game logic the app runs. No game file was changed.
+
+Built and run on Windows 11 with Gradle 9.8.2, JDK 21 and the Android 15 (API 35) Pixel 8 Pro emulator, on 2026-12-06. Tried with
+touch (adb taps and swipes, screenshots in the pull request): the start page opens each game; 2048 played by swipe to "Game over";
+Dino jumped by tap, crashed, and restarted by tap (the Hold to duck button was held once; the ducking dino was not looked at);
+Canvas Bird flapped by tap and fell to the ground; Blocks started by tap, moved, rotated and dropped with the four pad buttons,
+reached "Game over" and restarted by tap. The Back button goes from a game to the start page, and leaves the app from the start
+page (it left the app straight from a game before `MainActivity.java` handled it). Not tried: iOS (no project, no Mac), a real
+phone, other Android versions or screen sizes, landscape, audio (the pages have none), touch on the Canvas Bird pipes (no pipe was
+passed), Dino's pterodactyls and a Blocks line clear. The pages are centred in a tall window, so a phone shows empty bands above and
+below the game. The app icon and splash are Capacitor's defaults.
 
 ## Gaps (read before quoting any number)
 

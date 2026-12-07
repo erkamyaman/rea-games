@@ -168,6 +168,12 @@ fn draw(mut commands: Commands, old: Query<Entity, With<Drawn>>, live: NonSend<L
         24.0,
     );
     if !g.playing {
+        // a backing panel, so the prompt stays readable over a full pile
+        commands.spawn((
+            Sprite::from_color(Color::srgba(0.08, 0.09, 0.11, 0.92), Vec2::new(bw, 90.0)),
+            Transform::from_xyz(ox + bw / 2.0, 0.0, 1.8),
+            Drawn,
+        ));
         label(
             &mut commands,
             "SPACE to play\narrows, Esc ends".into(),

@@ -1,0 +1,20 @@
+{
+  "name": "rea-games-capacitor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wraps the rea-games web rebuilds (docs/play) in a Capacitor app for Android and iOS.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.mjs",
+    "sync": "npm run sync-web && cap sync",
+    "android": "npm run sync && cap run android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}

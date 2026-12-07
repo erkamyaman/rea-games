@@ -131,10 +131,10 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 | Target | Status |
 |---|---|
 | Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines, Cruel Mines, Snake, Rocks), verified |
-| Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy window itself compiles and ran 25 s under Xvfb, never played) |
+| Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy windows were played on Windows only: see `docs/STATUS.md`) |
 | Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird, Blocks and Mines, verified: a headless runner passes every case (Mines has the runner only, no playable scene). A playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test; its look has not been checked |
 | Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
-| Capacitor (wrap the web build for iOS/Android) | not started; Capacitor wraps a web build, so it builds on the web ports |
+| Capacitor (wrap the web build for iOS/Android) | `apps/capacitor`: 2048, Dino, Canvas Bird and Blocks in an Android app (the pages from `docs/play/`, copied unchanged), played with touch on one Android 15 emulator (Pixel 8 Pro, built on Windows). No iOS project yet, and no real device was tried |
 
 A port counts as verified only when `verify` runs it through its runner. Ports that are not verified are labelled as such.
 
