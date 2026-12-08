@@ -186,3 +186,30 @@ test("record that fails while moving the new cases in keeps the old cases and th
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+// a trace state with the fields coverage() reads; the dino is jumping and past the minimum height
+const jumpState = (jumpVelocity) => ({
+  obstacles: [],
+  crashed: false,
+  currentSpeed: 6,
+  score: 0,
+  tRex: { jumping: true, ducking: false, speedDrop: false, jumpVelocity, reachedMinHeight: true },
+});
+
+test("coverage counts a release while the dino still rises fast as a short jump", () => {
+  const cases = [{ inputs: [{ dt: 16.667, jumpUp: true }], trace: [jumpState(-10), jumpState(-9.4)] }];
+  const cov = dinoRecord.coverage(cases);
+  assert.equal(cov.jumpsShort, 1);
+});
+
+test("coverage does not count a release while the dino is falling as a short jump", () => {
+  const cases = [{ inputs: [{ dt: 16.667, jumpUp: true }], trace: [jumpState(1), jumpState(1.6)] }];
+  const cov = dinoRecord.coverage(cases);
+  assert.equal(cov.jumpsShort, 0);
+});
+
+test("coverage does not count a frame without a key release as a short jump", () => {
+  const cases = [{ inputs: [{ dt: 16.667 }], trace: [jumpState(-10), jumpState(-9.4)] }];
+  const cov = dinoRecord.coverage(cases);
+  assert.equal(cov.jumpsShort, 0);
+});
