@@ -86,7 +86,17 @@ async function main() {
     }
     const g = rest[0];
     const { dir, meta } = loadGame(root, g);
+    if (typeof meta.record !== "string" || !meta.record) {
+      console.error(`games/${g}/game.json has no "record" (the recorder file, such as "record.mjs")`);
+      process.exitCode = 1;
+      return;
+    }
     const mod = await import(pathToFileURL(path.join(dir, meta.record)).href);
+    if (typeof mod.record !== "function") {
+      console.error(`games/${g}/${meta.record} does not export a record() function`);
+      process.exitCode = 1;
+      return;
+    }
     const before = snapshotCases(dir);
     const result = await mod.record();
     const dropped = removeStaleCases(dir, before); // packed copies, and cases it no longer writes, would go stale
