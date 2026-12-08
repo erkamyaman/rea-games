@@ -236,3 +236,7 @@ find Playwright with `loadPlaywright()`, and close the browser and any server in
 left fewer cases in `cases/` with the old ones hidden in the stage, which `verify` counted as a complete set. Write the
 marker under a temporary name and rename it, keep the last rename inside the rollback, and make `caseFiles` and `packCases`
 refuse a folder that holds a `.record-*/.commit`.
+
+**`pointerdown` is also the start of a drag.** The bricks page tapped Space on every press of the court, so dragging the paddle
+during "ready... set..." launched the ball. Launch on `pointerup` when the pointer did not move since `pointerdown`, and let
+a drag only move the paddle.

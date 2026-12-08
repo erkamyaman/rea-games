@@ -21,11 +21,12 @@ function openPage(html, store = {}) {
   const elements = new Map();
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
-      textContent: "", style: {}, classList: { toggle() {} }, addEventListener() {},
+      textContent: "", style: {}, classList: { toggle() {} },
+      addEventListener(type, fn) { (this.on ??= {})[type] = fn; },
     });
     return elements.get(id);
   };
-  Object.assign(element("c"), { width: 448, height: 378, getContext: () => context });
+  Object.assign(element("c"), { width: 448, height: 378, getContext: () => context, getBoundingClientRect: () => ({ left: 0, top: 0, width: 448, height: 378 }) });
   const listeners = {};
   let frame, now = 0;
   // the page keeps its game to itself; the tests read it through `seen.game`
@@ -56,7 +57,9 @@ function openPage(html, store = {}) {
     return event.defaultPrevented;
   };
   tick();
-  return { tick, key, send, game: seen.game, text: (id) => element(id).textContent };
+  // a pointer event on the court
+  const pointer = (type, clientX) => element("c").on[type]?.({ clientX, pointerType: "touch", buttons: 1 });
+  return { tick, key, send, pointer, game: seen.game, text: (id) => element(id).textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -147,6 +150,32 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.send("keyup", " ", { target: button }), false);
     page.tick();
     assert.equal(page.game.state, "menu", "releasing Space on a level button did not start the game");
+  });
+
+  test(`${name}: dragging the paddle during the countdown does not launch the ball (issue #293)`, () => {
+    const page = openPage(read());
+    page.key("keydown", " ");
+    page.key("keyup", " ");
+    page.tick();
+    assert.equal(page.game.state, "game");
+    assert.equal(page.game.ball.moving, false);
+    page.pointer("pointerdown", 200);
+    page.pointer("pointermove", 260);
+    page.pointer("pointermove", 320);
+    page.pointer("pointerup", 320);
+    assert.equal(page.game.ball.moving, false, "a drag left the ball on the paddle");
+    assert.equal(page.game.ball.label, "ready...", "the countdown is still running");
+  });
+
+  test(`${name}: a tap on the court launches the ball`, () => {
+    const page = openPage(read());
+    page.key("keydown", " ");
+    page.key("keyup", " ");
+    page.tick();
+    page.pointer("pointerdown", 200);
+    assert.equal(page.game.ball.moving, false, "the press alone does not launch");
+    page.pointer("pointerup", 200);
+    assert.equal(page.game.ball.moving, true);
   });
 
   test(`${name}: ignores a stored best that is not a score`, () => {

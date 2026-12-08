@@ -474,13 +474,17 @@ const { Bricks, KEY, COLS } = __mod0;
   // let go of focus after a click, so the next Space plays instead of pressing the button again
   $("prev").addEventListener("click", (e) => { tap(KEY.down); e.currentTarget.blur(); });
   $("next").addEventListener("click", (e) => { tap(KEY.up); e.currentTarget.blur(); });
-  // drag on the court to move the paddle (its centre follows the finger)
+  // drag on the court to move the paddle (its centre follows the finger); a press that never moves is a tap and launches on release
+  let downX = null, dragged = false;
   cv.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && e.buttons === 0) return;
+    if (downX !== null && Math.abs(e.clientX - downX) > 6) dragged = true;
     const r = cv.getBoundingClientRect();
     game.placePaddle(OX + ((e.clientX - r.left) / r.width) * CW - game.paddle.w / 2);
   });
-  cv.addEventListener("pointerdown", () => { if (game.state === "game") tap(KEY.space); });
+  cv.addEventListener("pointerdown", (e) => { downX = e.clientX; dragged = false; });
+  cv.addEventListener("pointerup", () => { if (downX !== null && !dragged && game.state === "game") tap(KEY.space); downX = null; });
+  cv.addEventListener("pointercancel", () => { downX = null; });
 
   // ---- clock: the rules keep their own timers; the screen only moves the clock on
   let last = null;
