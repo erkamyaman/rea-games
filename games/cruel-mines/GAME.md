@@ -224,7 +224,8 @@ everything else.
 ## Coverage
 
 From the 14 traces (`record.mjs` prints this per case): 3,163 inputs, 3,177 states, 114,612 random numbers, 1,790
-solver layouts (1,624 `safe`, 72 `mine`, 57 `outsideEmpty`, 37 `outsideMine`). 41 boards from 1 x 6 to 30 x 30
+solver layouts (1,624 `safe`, 72 `mine`, 57 `outsideEmpty`, 37 `outsideMine`). 41 boards from 2 x 1 to 30 x 30, including the
+one-row 2 x 1 and 7 x 1 and the one-column 1 x 6
 (including 30 x 16 with 99 mines, 10 x 10 with 50, a 3 x 3 with 8 and a 5 x 5 with 24 won on the first click),
 37 games won, 109 lost and taken back with undo, 307 forced guesses that came out safe, 16 clicks off the boundary that
 were safe because all boundary cells were deadly or all mines were on the boundary, 292 chords that asked the solver,
