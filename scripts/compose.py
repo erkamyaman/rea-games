@@ -1,5 +1,9 @@
 """Puts the original's frames next to the rebuild's and writes a GIF: compose.py <frames dir> <out.gif> <left title> <right title> <unit>"""
 import json, sys, subprocess, os, glob
+if len(sys.argv) < 6:
+    print("usage: compose.py <frames dir> <out.gif> <left title> <right title> <unit>", file=sys.stderr)
+    sys.exit(2)
+
 from PIL import Image, ImageDraw, ImageFont
 
 d, out, lt, rt, unit = sys.argv[1:6]

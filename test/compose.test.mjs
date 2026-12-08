@@ -36,3 +36,10 @@ test("compose.py leaves only this run's frames in out/", { skip: !python || !ffm
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("compose.py reports missing arguments before importing Pillow", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const result = spawnSync("python3", ["-S", script], { encoding: "utf8" });
+  assert.equal(result.status, 2);
+  assert.equal(result.stderr.trim(), "usage: compose.py <frames dir> <out.gif> <left title> <right title> <unit>");
+  assert.equal(result.stdout, "");
+});
