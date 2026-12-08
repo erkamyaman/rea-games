@@ -356,6 +356,17 @@ test("a port killed by a signal says which signal", () => {
   }
 });
 
+test("a port that exits non-zero with nothing on stderr says so instead of a dangling colon", () => {
+  const exited = { cmd: ["node", "-e", "process.exit(3)"] };
+  const root = makeRoot({ a: { exited } });
+  try {
+    const [r] = verifyGames(root, ["a"], null, quiet);
+    assert.deepEqual(r.failures.map((f) => f.problem), ["port exited 3 (nothing on stderr)"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("crashReason drops blank lines and the Node.js version line, and keeps a panic's last two lines", () => {
   const node = "[eval]:1\nthrow new Error('boom')\n^\n\nError: boom\n    at [eval]:1:7\n    at runScriptInThisContext (node:internal/vm:209:10)\n\nNode.js v22.23.5\n";
   assert.equal(crashReason(node), "Error: boom | at [eval]:1:7");
