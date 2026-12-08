@@ -81,6 +81,35 @@ test("a broken game.json is summarized and the next game still runs", () => {
   }
 });
 
+test("a game.json with an empty ports object fails with a named message and the next game still runs", () => {
+  const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":"a","ports":{}}');
+    const results = verifyGames(root, ["a", "b"], null, quiet);
+    assert.equal(results.length, 2);
+    assert.equal(results[0].error, 'games/a/game.json has no ports; add one such as "web": { "cmd": ["node", "ports/web/run.mjs"] }');
+    assert.equal(results[1].passed, 1);
+    const [failed, passed] = summaryLines(results);
+    assert.match(failed, /^a +=> FAIL games\/a\/game\.json has no ports; add one such as "web": \{ "cmd": \["node", "ports\/web\/run\.mjs"\] \}$/);
+    assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("verify all --port skips a game with an empty ports object as before", () => {
+  const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":"a","ports":{}}');
+    const results = verifyGames(root, ["a", "b"], "web", quiet, { skipMissing: true });
+    assert.equal(results.length, 2);
+    assert.equal(results[0].skipped, true);
+    assert.equal(results[1].passed, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a game.json without a ports object is summarized and the next game still runs", () => {
   for (const content of ['{"name":"a"}', '{"name":"a","ports":null}', '{"name":"a","ports":[]}', "null"]) {
     const root = makeRoot({ a: { web: {} }, b: { web: {} } });
