@@ -336,7 +336,7 @@ class Snake {
 return { T0, CELL, MODES, START_SPEED, GROW, RUSH_STEP, RUSH_FLOOR, START, KEY, WAITING, READY, PLAYING, boardSize, Snake };
 })();
 
-const { Snake, boardSize, READY, PLAYING } = __mod0;
+const { Snake, boardSize, WAITING, READY, PLAYING } = __mod0;
 (function main() {
   // DEMO HOOK (scripts/demo-snake.mjs): when window.__tape is set, the game draws its random numbers from that
   // recorded tape, sizes its board from the recorded window (window.__view), and window.__rea.step(input) replays
@@ -471,7 +471,7 @@ const { Snake, boardSize, READY, PLAYING } = __mod0;
     tapeUsed: () => used,
   };
   // like the original, a game pauses when the page is hidden
-  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board === PLAYING && !game.paused) game.setPaused(true); });
+  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board !== WAITING && !game.paused) game.setPaused(true); });
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = "1";
 })();

@@ -236,3 +236,5 @@ find Playwright with `loadPlaywright()`, and close the browser and any server in
 left fewer cases in `cases/` with the old ones hidden in the stage, which `verify` counted as a complete set. Write the
 marker under a temporary name and rename it, keep the last rename inside the rollback, and make `caseFiles` and `packCases`
 refuse a folder that holds a `.record-*/.commit`.
+
+**A comment saying "like the original" is a claim to check against the original's condition.** Snake's page paused on hide only when the board was playing, while the original pauses for every board state but "not ready", so a game hidden after "play again" ran at once on the page. Copy the original's condition, not a reading of it.
