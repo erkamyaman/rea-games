@@ -283,6 +283,17 @@ test("verify and pack with a second game name exit 2 before anything runs", () =
   });
 });
 
+test("verify with two --port options exits 2 before anything runs (issue #285)", () => {
+  withRoot(two, (r) => {
+    for (const args of [["aaa", "--port", "a", "--port", "b"], ["aaa", "--port=a", "--port", "b"]]) {
+      const x = r.run("verify", ...args);
+      assert.equal(x.status, 2);
+      assert.equal(x.stderr.trim(), "rea-games: verify takes one --port, got: a b");
+      assert.equal(x.stdout, "");
+    }
+  });
+});
+
 test("verify reads --port=<name> like --port <name>", () => {
   withRoot(two, (r) => {
     const x = r.run("verify", "aaa", "--port=nope");
