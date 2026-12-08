@@ -216,7 +216,7 @@ states, created by `rea-games record snake` (cases are stored gzipped, 2.4 MB):
 | games lost in the wall / in the snake / won | 279 / 124 / 3 (one in Medium on 7 x 6, two in Rush on 9 x 8; one shows "you win", two go straight on with Enter) |
 | longest snake | 221 |
 | speeds while playing | every mode; Rush down to 30; the 80 ms start; a Rush win's 30 ms carried into the next game |
-| high score messages | 66, closed with Enter 21 (20 of them also played again on the key up), Escape 17, the OK button 15, Space 13; 339 games ended with no message |
+| high score messages | 66, closed with Enter 21 (20 of them also played again on the key up), Escape 17, the OK button 15, Space 13; 340 games ended with no message |
 | welcome dialog stuck after a mode choice | 3 times Space was let go on the board and nothing started; then Play was clicked |
 | pauses / mode choices | 71 / 163 (on the welcome dialog, the end dialogs and the pause screen) |
 | food under the snake at the start | 8 games (at load and after "play again") |

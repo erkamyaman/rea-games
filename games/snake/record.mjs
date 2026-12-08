@@ -204,7 +204,7 @@ export function analyze(trace, inputs) {
   const c = {
     steps: inputs.length, games: 0, meals: 0, deathsWall: 0, deathsSelf: 0, wins: 0, wonDialogs: 0, maxLength: 1, minSpeed: Infinity,
     alerts: 0, closedBy: {}, enterRestart: 0, stuckWelcome: 0, pauses: 0, modeChanges: 0, foodLost: 0, multiKeySteps: 0,
-    lateSteps: 0, noFocusKeys: 0,
+    lateSteps: 0, noFocusKeys: 0, endedNoMessage: 0,
   };
   if (!trace[0].grid.some((row) => row.includes("*"))) c.foodLost++;
   for (let f = 1; f < trace.length; f++) {
@@ -219,6 +219,7 @@ export function analyze(trace, inputs) {
     const ended = p.board === 2 && p.alert === null && p.dialog === null && (s.alert !== null || s.dialog !== null);
     if (s.length > p.length && (s.board === 2 || ended)) c.meals += (s.length - p.length) / 5;
     if (ended) {
+      if (s.alert === null) c.endedNoMessage++;
       if (s.length > p.length && s.grid.every((row) => !/[.*]/.test(row))) c.wins++;
       else if (inWall(s)) c.deathsWall++; else c.deathsSelf++;
     }
@@ -332,7 +333,7 @@ export async function record({ only, log = () => {}, dir = here } = {}) {
         else total[k] = (total[k] ?? 0) + a[k];
       }
       frames += trace.length; inputs += inp.length;
-      log(`${c.name.padEnd(22)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(6)} games ${a.games} meals ${a.meals} wall ${a.deathsWall} self ${a.deathsSelf} wins ${a.wins} max ${a.maxLength} minSpeed ${a.minSpeed} alerts ${a.alerts} ${JSON.stringify(a.closedBy)} pauses ${a.pauses} lost ${a.foodLost}`);
+      log(`${c.name.padEnd(22)} steps ${String(inp.length).padStart(5)} randoms ${String(tape.length).padStart(6)} games ${a.games} meals ${a.meals} wall ${a.deathsWall} self ${a.deathsSelf} wins ${a.wins} max ${a.maxLength} minSpeed ${a.minSpeed} alerts ${a.alerts} ${JSON.stringify(a.closedBy)} noMsg ${a.endedNoMessage} pauses ${a.pauses} lost ${a.foodLost}`);
     }
   }, { partial: !!only });
   return { cases: cases.length, inputs, frames, coverage: total };
