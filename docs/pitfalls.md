@@ -237,4 +237,4 @@ left fewer cases in `cases/` with the old ones hidden in the stage, which `verif
 marker under a temporary name and rename it, keep the last rename inside the rollback, and make `caseFiles` and `packCases`
 refuse a folder that holds a `.record-*/.commit`.
 
-**A comment saying "like the original" is a claim to check against the original's condition.** Snake's page paused on hide only when the board was playing, while the original pauses for every board state but "not ready", so a game hidden after "play again" ran at once on the page. Copy the original's condition, not a reading of it.
+**A comment saying "like the original" is a claim to check against the original's condition.** Snake's page paused on hide only when the board was playing, while the original pauses for every board state but "not ready" once its visibility listener exists (it installs the listener only after the first direction key, so hiding the page after the welcome Play but before that key does not pause it), so a game hidden after "play again" ran at once on the page. Copy the original's condition, not a reading of it.
