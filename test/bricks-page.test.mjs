@@ -26,7 +26,8 @@ function openPage(html, store = {}) {
     });
     return elements.get(id);
   };
-  Object.assign(element("c"), { width: 448, height: 378, getContext: () => context, getBoundingClientRect: () => ({ left: 0, top: 0, width: 448, height: 378 }) });
+  const captured = new Set();
+  Object.assign(element("c"), { setPointerCapture: (id) => captured.add(id), hasPointerCapture: (id) => captured.has(id), width: 448, height: 378, getContext: () => context, getBoundingClientRect: () => ({ left: 0, top: 0, width: 448, height: 378 }) });
   const listeners = {};
   let frame, now = 0;
   // the page keeps its game to itself; the tests read it through `seen.game`
@@ -58,8 +59,8 @@ function openPage(html, store = {}) {
   };
   tick();
   // a pointer event on the court
-  const pointer = (type, clientX) => element("c").on[type]?.({ clientX, pointerType: "touch", buttons: 1 });
-  return { tick, key, send, pointer, game: seen.game, text: (id) => element(id).textContent };
+  const pointer = (type, clientX, extra = {}) => element("c").on[type]?.({ clientX, clientY: 100, pointerId: 1, pointerType: "touch", buttons: 1, ...extra });
+  return { tick, key, send, pointer, loseCapture: (id) => captured.delete(id), game: seen.game, text: (id) => element(id).textContent };
 }
 
 for (const [name, read] of Object.entries(pages)) {
@@ -166,6 +167,63 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.game.ball.moving, false, "a drag left the ball on the paddle");
     assert.equal(page.game.ball.label, "ready...", "the countdown is still running");
   });
+
+  const started = (page) => {
+    page.key("keydown", " ");
+    page.key("keyup", " ");
+    page.tick();
+    assert.equal(page.game.ball.moving, false);
+  };
+
+  test(`${name}: a vertical-only drag does not launch the ball (CodeRabbit on #301)`, () => {
+    const page = openPage(read());
+    started(page);
+    page.pointer("pointerdown", 200);
+    page.pointer("pointermove", 200, { clientY: 140 });
+    page.pointer("pointerup", 200, { clientY: 140 });
+    assert.equal(page.game.ball.moving, false);
+  });
+
+  test(`${name}: a second pointer touching makes the first pointer's lift not launch (CodeRabbit on #301)`, () => {
+    const page = openPage(read());
+    started(page);
+    page.pointer("pointerdown", 200);
+    page.pointer("pointerdown", 300, { pointerId: 2 });
+    page.pointer("pointerup", 300, { pointerId: 2 });
+    page.pointer("pointerup", 200);
+    assert.equal(page.game.ball.moving, false);
+  });
+
+  test(`${name}: a press whose release was lost (capture gone, no up/cancel) does not block the next tap`, () => {
+    const page = openPage(read());
+    started(page);
+    page.pointer("pointerdown", 200);
+    page.loseCapture(1);
+    page.pointer("pointerdown", 200, { pointerId: 2 });
+    page.pointer("pointerup", 200, { pointerId: 2 });
+    assert.equal(page.game.ball.moving, true, "the fresh tap launched");
+  });
+
+  test(`${name}: only the active pointer moves the paddle`, () => {
+    const page = openPage(read());
+    started(page);
+    page.pointer("pointerdown", 200);
+    page.pointer("pointermove", 200);
+    const x = page.game.paddle.x;
+    page.pointer("pointermove", 400, { pointerId: 2 });
+    assert.equal(page.game.paddle.x, x);
+  });
+
+  for (const lost of ["pointercancel", "lostpointercapture"]) {
+    test(`${name}: ${lost} clears the press, so a later release does not launch (CodeRabbit on #301)`, () => {
+      const page = openPage(read());
+      started(page);
+      page.pointer("pointerdown", 200);
+      page.pointer(lost, 200);
+      page.pointer("pointerup", 200);
+      assert.equal(page.game.ball.moving, false);
+    });
+  }
 
   test(`${name}: a tap on the court launches the ball`, () => {
     const page = openPage(read());
