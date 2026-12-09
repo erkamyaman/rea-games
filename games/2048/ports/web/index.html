@@ -69,7 +69,7 @@ function readSaved() {
     if (!Array.isArray(cells) || cells.length !== SIZE) return null;
     for (const col of cells) if (!Array.isArray(col) || col.length !== SIZE || !col.every(isTile)) return null;
     if (!cells.some((col) => col.some(Boolean))) return null;
-    if (!(Number.isFinite(s.score) && s.score >= 0) || s.over === true) return null;
+    if (!(Number.isSafeInteger(s.score) && s.score >= 0) || s.over === true) return null;
     return { grid: { cells }, score: s.score, over: false, won: s.won === true, keepPlaying: s.keepPlaying === true };
   } catch { return null; }
 }
