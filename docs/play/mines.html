@@ -138,6 +138,7 @@
     @media (max-width: 810px) {
       .scroll-hint { display: block; }
     }
+    .scroll-hint.hidden { display: none; }
     @media (max-width: 600px) {
       body { padding: 8px; }
       .shell { padding: 10px; }
@@ -196,7 +197,7 @@
     <div id="board-wrap" class="board-wrap hidden">
       <canvas id="board" tabindex="0" width="780" height="520" role="img" aria-label="Mines board"></canvas>
     </div>
-    <p class="scroll-hint">The board is wider than this screen: swipe it sideways to see every column.</p>
+    <p id="scroll-hint" class="scroll-hint hidden">The board is wider than this screen: swipe it sideways to see every column.</p>
 
     <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
     <div class="status-bar">
@@ -455,6 +456,7 @@ const { COLS, ROWS, createState, step, snapshot } = __mod0;
     const ctx = canvas.getContext("2d");
     const startScreen = document.getElementById("start-screen");
     const boardWrap = document.getElementById("board-wrap");
+    const scrollHint = document.getElementById("scroll-hint");
     const btnReset = document.getElementById("btn-reset");
     const btnMenu = document.getElementById("btn-menu");
     const btnFlag = document.getElementById("btn-flag");
@@ -540,6 +542,7 @@ const { COLS, ROWS, createState, step, snapshot } = __mod0;
 
       startScreen.classList.toggle("hidden", !onStart);
       boardWrap.classList.toggle("hidden", onStart);
+      scrollHint.classList.toggle("hidden", onStart);
       btnReset.classList.toggle("hidden", onStart);
       btnMenu.classList.toggle("hidden", onStart);
       btnFlag.classList.toggle("hidden", onStart);
