@@ -474,13 +474,33 @@ const { Bricks, KEY, COLS } = __mod0;
   // let go of focus after a click, so the next Space plays instead of pressing the button again
   $("prev").addEventListener("click", (e) => { tap(KEY.down); e.currentTarget.blur(); });
   $("next").addEventListener("click", (e) => { tap(KEY.up); e.currentTarget.blur(); });
-  // drag on the court to move the paddle (its centre follows the finger)
+  // drag on the court to move the paddle (its centre follows the finger); a press that never moves is a tap and launches on release
+  // only the pointer that went down steers the paddle and can launch; a drag is any move over 6px in x or y
+  let activeId = null, downX = 0, downY = 0, dragged = false;
+  const release = () => { activeId = null; dragged = false; };
   cv.addEventListener("pointermove", (e) => {
+    if (activeId !== null && e.pointerId !== activeId) return;
     if (e.pointerType === "mouse" && e.buttons === 0) return;
+    if (activeId !== null && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) dragged = true;
     const r = cv.getBoundingClientRect();
     game.placePaddle(OX + ((e.clientX - r.left) / r.width) * CW - game.paddle.w / 2);
   });
-  cv.addEventListener("pointerdown", () => { if (game.state === "game") tap(KEY.space); });
+  cv.addEventListener("pointerdown", (e) => {
+    // a press that lost its capture without an up/cancel is stale: start fresh; otherwise a second finger makes this a gesture, not a tap
+    if (activeId !== null && cv.hasPointerCapture && !cv.hasPointerCapture(activeId)) release();
+    if (activeId !== null) { dragged = true; return; }
+    activeId = e.pointerId; downX = e.clientX; downY = e.clientY; dragged = false;
+    // keep the press ours if the finger or cursor leaves the court; a failed capture just means no capture
+    try { cv.setPointerCapture?.(e.pointerId); } catch {}
+  });
+  cv.addEventListener("pointerup", (e) => {
+    if (activeId === null || e.pointerId !== activeId) return;
+    const tapped = !dragged;
+    release();
+    if (tapped && game.state === "game") tap(KEY.space);
+  });
+  cv.addEventListener("pointercancel", (e) => { if (e.pointerId === activeId) release(); });
+  cv.addEventListener("lostpointercapture", (e) => { if (e.pointerId === activeId) release(); });
 
   // ---- clock: the rules keep their own timers; the screen only moves the clock on
   let last = null;

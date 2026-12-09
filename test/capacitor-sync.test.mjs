@@ -39,6 +39,18 @@ test("the start page links every game and leaves no placeholder", () => {
   }
 });
 
+test("www/play contains exactly the configured game pages", () => {
+  const out = tmp();
+  try {
+    syncWeb({ outDir: out });
+    const copied = fs.readdirSync(path.join(out, "play")).sort();
+    const expected = GAMES.map((g) => `${g.id}.html`).sort();
+    assert.deepEqual(copied, expected);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("a stale www/ is emptied first", () => {
   const out = tmp();
   try {

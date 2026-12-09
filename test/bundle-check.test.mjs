@@ -104,6 +104,41 @@ test("bundle --check names stale and missing pages, exits 1 and writes nothing",
   }
 });
 
+test("bundle --check names a broken game.json on one line, still checks the other pages and exits 1", () => {
+  const dir = copyRepo();
+  try {
+    const mines = fs.readFileSync(path.join(dir, "docs", "play", "mines.html"), "utf8");
+    fs.appendFileSync(path.join(dir, "docs", "play", "mines.html"), "<!-- edited by hand -->\n");
+    for (const [name, body, message] of [
+      ["aa-broken", '{"ports":', /^games\/aa-broken\/game\.json is not valid JSON: /],
+      ["aa-multiline", '{\n  "ports": {\n    "web": x\n  }\n}', /^games\/aa-multiline\/game\.json is not valid JSON: .*\\n/],
+      ["aa-noports", "{}", /^games\/aa-noports\/game\.json has no "ports" object$/],
+    ]) {
+      fs.mkdirSync(path.join(dir, "games", name));
+      fs.writeFileSync(path.join(dir, "games", name, "game.json"), body);
+      // A page built before the game.json broke is not reported as an orphan.
+      fs.writeFileSync(path.join(dir, "docs", "play", name + ".html"), "<!-- built before game.json broke -->\n");
+      const r = check(dir);
+      assert.equal(r.status, 1);
+      const lines = r.stderr.trimEnd().split("\n");
+      assert.equal(lines.length, 1, r.stderr);
+      assert.match(lines[0], message);
+      assert.equal(r.stdout, "stale docs/play/mines.html\nrun: node scripts/bundle.mjs to rebuild\n");
+      // With nothing stale, the other pages still get their line, worded so it leaves the broken game out.
+      fs.writeFileSync(path.join(dir, "docs", "play", "mines.html"), mines);
+      const current = check(dir);
+      assert.equal(current.status, 1);
+      assert.match(current.stderr.trimEnd(), message);
+      assert.equal(current.stdout, "all other play pages up to date\n");
+      fs.appendFileSync(path.join(dir, "docs", "play", "mines.html"), "<!-- edited by hand -->\n");
+      fs.rmSync(path.join(dir, "games", name), { recursive: true });
+      fs.rmSync(path.join(dir, "docs", "play", name + ".html"));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("bundle --check passes with a game that has no web port and no play page", () => {
   const dir = copyRepo();
   try {

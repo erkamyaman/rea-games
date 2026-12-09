@@ -89,7 +89,17 @@ export function bundleAll(rootDir = root, { check = false } = {}) {
   const stale = [];
   const built = new Set();
   for (const g of listGames(rootDir)) {
-    const { dir, meta } = loadGame(rootDir, g);
+    let dir, meta;
+    try {
+      ({ dir, meta } = loadGame(rootDir, g));
+    } catch (e) {
+      // One line naming the game.json, then the next game: its play page may exist, so it is not an orphan.
+      // JSON.parse quotes the source around the error, line breaks included: keep it on one line.
+      console.error(e.message.replace(/\r\n|\r|\n/g, "\\n"));
+      built.add("docs/play/" + g + ".html");
+      failed = true;
+      continue;
+    }
     const play = Object.values(meta.ports).find((p) => p.play)?.play;
     if (!play) continue;
     const htmlPath = path.join(dir, play);
@@ -146,7 +156,8 @@ function main() {
     if (stale.length) console.log("run: node scripts/bundle.mjs to rebuild");
     for (const page of orphans) console.log("orphan " + page);
     if (orphans.length) console.log("no game builds these pages: delete them");
-    if (!stale.length && !orphans.length && !failed) console.log("all play pages up to date");
+    // After an error the page it names was not checked, so the line only speaks for the others.
+    if (!stale.length && !orphans.length) console.log(failed ? "all other play pages up to date" : "all play pages up to date");
   }
   if (failed || stale.length || orphans.length) process.exit(1);
 }

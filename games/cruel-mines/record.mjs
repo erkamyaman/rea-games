@@ -164,7 +164,7 @@ export async function runCase({ seed, player, clockDrift = 0 }) {
 }
 
 export function analyze(trace, inputs) {
-  const c = { wins: 0, losses: 0, undos: 0, chords: 0, hints: 0, boards: 0, forcedGuesses: 0, outsideSafe: 0, asks: {} };
+  const c = { wins: 0, losses: 0, undos: 0, chords: 0, hints: 0, boards: 0, smallestBoard: null, largestBoard: null, forcedGuesses: 0, outsideSafe: 0, asks: {} };
   for (let i = 1; i < trace.length; i++) {
     const p = trace[i - 1], s = trace[i], a = inputs[i - 1].action;
     if (p.state === "PLAYING" && s.state === "WIN") c.wins++;
@@ -172,7 +172,13 @@ export function analyze(trace, inputs) {
     if (p.state === "DEAD" && s.state === "PLAYING") c.undos++;
     if (a?.type === "chord" && s.asked.length) c.chords++;
     if (s.hint !== null && a?.type === "hint" && p.state === "PLAYING") c.hints++;
-    if (a?.type === "new") c.boards++;
+    if (a?.type === "new") {
+      c.boards++;
+      const board = { w: a.w, h: a.h };
+      const area = board.w * board.h;
+      if (!c.smallestBoard || area < c.smallestBoard.w * c.smallestBoard.h) c.smallestBoard = board;
+      if (!c.largestBoard || area > c.largestBoard.w * c.largestBoard.h) c.largestBoard = board;
+    }
     for (const q of s.asked) c.asks[q] = (c.asks[q] ?? 0) + 1;
     if (a?.type === "reveal" && s.asked[0] === "safe" && p.hints[a.y][a.x] === "U") c.forcedGuesses++;
     if (a?.type === "reveal" && s.asked[0] === "outsideEmpty" && p.hints.some((row) => row !== ".".repeat(p.w))) c.outsideSafe++;
@@ -189,7 +195,7 @@ export async function record({ only, log = () => {}, dir = here } = {}) {
       write(`${c.name}.json`, JSON.stringify({ game: "cruel-mines", name: c.name, seed: c.seed, clock0: T0, tape, shapes, inputs: inp, trace }));
       frames += trace.length; inputs += inp.length;
       const a = analyze(trace, inp);
-      log(`${c.name.padEnd(18)} steps ${String(inp.length).padStart(4)} randoms ${String(tape.length).padStart(5)} layouts ${String(shapes.length).padStart(4)} boards ${a.boards} won ${a.wins} lost ${a.losses} undos ${a.undos} chords ${a.chords} hints ${a.hints} forced guesses ${a.forcedGuesses} outside safe ${a.outsideSafe} asks ${JSON.stringify(a.asks)}`);
+      log(`${c.name.padEnd(18)} steps ${String(inp.length).padStart(4)} randoms ${String(tape.length).padStart(5)} layouts ${String(shapes.length).padStart(4)} boards ${a.boards} sizes ${a.smallestBoard ? `${a.smallestBoard.w}x${a.smallestBoard.h}-${a.largestBoard.w}x${a.largestBoard.h}` : "-"} won ${a.wins} lost ${a.losses} undos ${a.undos} chords ${a.chords} hints ${a.hints} forced guesses ${a.forcedGuesses} outside safe ${a.outsideSafe} asks ${JSON.stringify(a.asks)}`);
     }
     // the clock only times the solver: the same case with a clock that jumps 7 ms on every read records the same
     if (!only || only.includes("win-10x10")) {

@@ -81,6 +81,35 @@ test("a broken game.json is summarized and the next game still runs", () => {
   }
 });
 
+test("a game.json with an empty ports object fails with a named message and the next game still runs", () => {
+  const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":"a","ports":{}}');
+    const results = verifyGames(root, ["a", "b"], null, quiet);
+    assert.equal(results.length, 2);
+    assert.equal(results[0].error, 'games/a/game.json has no ports; add one such as "web": { "cmd": ["node", "ports/web/run.mjs"] }');
+    assert.equal(results[1].passed, 1);
+    const [failed, passed] = summaryLines(results);
+    assert.match(failed, /^a +=> FAIL games\/a\/game\.json has no ports; add one such as "web": \{ "cmd": \["node", "ports\/web\/run\.mjs"\] \}$/);
+    assert.match(passed, /^b \/ web +=> 1\/1 cases identical/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("verify all --port skips a game with an empty ports object as before", () => {
+  const root = makeRoot({ a: { web: {} }, b: { web: {} } });
+  try {
+    fs.writeFileSync(path.join(root, "games", "a", "game.json"), '{"name":"a","ports":{}}');
+    const results = verifyGames(root, ["a", "b"], "web", quiet, { skipMissing: true });
+    assert.equal(results.length, 2);
+    assert.equal(results[0].skipped, true);
+    assert.equal(results[1].passed, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a game.json without a ports object is summarized and the next game still runs", () => {
   for (const content of ['{"name":"a"}', '{"name":"a","ports":null}', '{"name":"a","ports":[]}', "null"]) {
     const root = makeRoot({ a: { web: {} }, b: { web: {} } });
@@ -256,27 +285,33 @@ test("a missing port command is named once, not once per case", () => {
 });
 
 test("a port without a usable cmd names the game.json, the port and the missing cmd, once (issue #206)", () => {
-  const root = makeRoot({ a: { web: {}, typo: {}, empty: {}, string: {}, last: {} } });
+  const root = makeRoot({ a: { web: {}, typo: {}, empty: {}, string: {}, num: {}, obj: {}, last: {} } });
   const gameJson = path.join(root, "games", "a", "game.json");
   const meta = JSON.parse(fs.readFileSync(gameJson, "utf8"));
   meta.ports.web = { play: "ports/web/index.html" };
   meta.ports.typo = { command: ["node", "port.mjs"] };
   meta.ports.empty = { cmd: [] };
   meta.ports.string = { cmd: "node port.mjs" };
+  meta.ports.num = { cmd: [5] };
+  meta.ports.obj = { cmd: ["node", {}] };
   fs.writeFileSync(gameJson, JSON.stringify(meta));
   fs.copyFileSync(path.join(root, "games", "a", "cases", "one.json"), path.join(root, "games", "a", "cases", "two.json"));
   try {
     const lines = [];
     const results = verifyGames(root, ["a"], null, (l) => lines.push(l));
     const why = 'has no "cmd" (the command verify runs, a non-empty array such as ["node", "ports/web/run.mjs"])';
+    const whyStrings = 'has a "cmd" that is not a non-empty array of strings, such as ["node", "ports/web/run.mjs"]';
     assert.deepEqual(results.map((r) => [r.port, r.error, r.failures.length]), [
       ["web", `the web port in games/a/game.json ${why}`, 0],
       ["typo", `the typo port in games/a/game.json ${why}`, 0],
       ["empty", `the empty port in games/a/game.json ${why}`, 0],
       ["string", `the string port in games/a/game.json ${why}`, 0],
+      ["num", `the num port in games/a/game.json ${whyStrings}`, 0],
+      ["obj", `the obj port in games/a/game.json ${whyStrings}`, 0],
       ["last", undefined, 0],
     ]);
     assert.equal(lines.filter((l) => l.includes("the web port in games/a/game.json")).length, 1, lines.join("\n"));
+    assert.equal(lines.filter((l) => l.includes("the num port in games/a/game.json")).length, 1, lines.join("\n"));
     assert.deepEqual([results.at(-1).passed, results.at(-1).cases], [2, 2]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -351,6 +386,17 @@ test("a port killed by a signal says which signal", () => {
   try {
     const [r] = verifyGames(root, ["a"], null, quiet);
     assert.deepEqual(r.failures.map((f) => f.problem), ["port was killed by SIGKILL"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a port that exits non-zero with nothing on stderr says so instead of a dangling colon", () => {
+  const exited = { cmd: ["node", "-e", "process.exit(3)"] };
+  const root = makeRoot({ a: { exited } });
+  try {
+    const [r] = verifyGames(root, ["a"], null, quiet);
+    assert.deepEqual(r.failures.map((f) => f.problem), ["port exited 3 (nothing on stderr)"]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

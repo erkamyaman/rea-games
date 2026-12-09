@@ -254,7 +254,7 @@ Counted from the written cases (`coverage()` in `record.mjs`; obstacle counts ar
 | dino pose when it crashed | running 14, jumping 14, speed-dropping 7, ducking 9 (ducking into a pterodactyl at 100: 1) |
 | speed | highest 13.000999999997896 (the cap), 2,588 frames at the cap in 3 cases |
 | score shown | highest 1312, above 1000 in 2 cases; pterodactyls appear in 11 cases |
-| jumps | 786 (686 landed normally, 195 with the key released after the minimum height = short jump) |
+| jumps | 786 (686 landed normally, 88 cut short by a key release past the minimum height while still rising fast) |
 | frames speed-dropping / ducking | 959 / 4,959 |
 | most obstacles on screen | 3 |
 

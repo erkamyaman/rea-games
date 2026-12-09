@@ -86,7 +86,17 @@ async function main() {
     }
     const g = rest[0];
     const { dir, meta } = loadGame(root, g);
+    if (typeof meta.record !== "string" || !meta.record) {
+      console.error(`games/${g}/game.json has no "record" (the recorder file, such as "record.mjs")`);
+      process.exitCode = 1;
+      return;
+    }
     const mod = await import(pathToFileURL(path.join(dir, meta.record)).href);
+    if (typeof mod.record !== "function") {
+      console.error(`games/${g}/${meta.record} does not export a record() function`);
+      process.exitCode = 1;
+      return;
+    }
     const before = snapshotCases(dir);
     const result = await mod.record();
     const dropped = removeStaleCases(dir, before); // packed copies, and cases it no longer writes, would go stale
@@ -114,18 +124,23 @@ async function main() {
   }
   if (cmd === "verify") {
     const positional = [];
-    let portName = null;
+    const ports = [];
     let portMissing = false;
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
       if (a === "--port" || a.startsWith("--port=")) {
         const v = a === "--port" ? rest[++i] : a.slice("--port=".length);
-        if (v && !v.startsWith("-")) portName = v;
+        if (v && !v.startsWith("-")) ports.push(v);
         else portMissing = true;
       } else positional.push(a);
     }
     if (positional.length > 1) {
       console.error(`rea-games: verify takes one game (or all), got: ${positional.join(" ")}`);
+      process.exitCode = 2;
+      return;
+    }
+    if (ports.length > 1) {
+      console.error(`rea-games: verify takes one --port, got: ${ports.join(" ")}`);
       process.exitCode = 2;
       return;
     }
@@ -136,6 +151,7 @@ async function main() {
       process.exitCode = 2;
       return;
     }
+    const portName = ports[0] ?? null;
     const names = game === "all" ? listGames(root) : [game];
     if (names.length === 0) {
       console.error("no games found in games/");

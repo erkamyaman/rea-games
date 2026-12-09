@@ -15,6 +15,10 @@ import { loadCases as loadCaseFiles } from "../../lib/verify.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TREX_W = 44;
 const NOMINAL = 1000 / 60;
+// A key release cuts a jump only while the dino still rises faster than the drop speed
+// (endJump: reachedMinHeight && jumpVelocity < DROP_VELOCITY; DROP_VELOCITY is -5 in the
+// original and the port's TREX config). Releases while falling do nothing.
+const TREX_JUMP_CUT = -5;
 
 // ---- frame times ---------------------------------------------------------------------------
 function makeDt(kind, r) {
@@ -301,7 +305,7 @@ export function coverage(cases) {
       }
       if (a.crashed && !b.crashed) cov.restarts++;
       if (!a.tRex.jumping && b.tRex.jumping) cov.jumps++;
-      if (a.tRex.jumping && inp.jumpUp && a.tRex.reachedMinHeight) cov.jumpsShort++;
+      if (a.tRex.jumping && inp.jumpUp && a.tRex.reachedMinHeight && a.tRex.jumpVelocity < TREX_JUMP_CUT) cov.jumpsShort++;
       if (a.tRex.jumping && !b.tRex.jumping && !a.tRex.speedDrop) cov.jumpsFull++;
       if (b.tRex.speedDrop) cov.speedDropFrames++;
       if (b.tRex.ducking) cov.duckFrames++;
