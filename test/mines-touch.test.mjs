@@ -106,3 +106,56 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.flags(), "0");
   });
 }
+
+// A phone shows the board at 24 px a cell inside a wrapper that scrolls sideways: the canvas is 720 CSS px wide
+// (the page's min-width) and the wrapper has been scrolled, so the canvas starts left of the screen. A tap must
+// still open the cell under the finger. The page marks the cell it acted on with the keyboard cursor square once
+// the board has focus, so the test reads that square back from the canvas calls.
+function openNarrow(html, { cssWidth, scrollLeft }) {
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("createState"));
+  const listeners = {}, squares = [];
+  const board = {
+    listeners, width: 780, height: 520, classList: { toggle() {} }, textContent: "", dataset: {},
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    getContext: () => new Proxy({}, { get: (_, name) => (...args) => { if (name === "strokeRect") squares.push(args); } }),
+    getBoundingClientRect: () => ({ left: 10 - scrollLeft, top: 50, width: cssWidth, height: (cssWidth * 520) / 780 }),
+  };
+  const others = new Map();
+  const el = (id) => (id === "board" ? board : (others.has(id) || others.set(id, { listeners: {}, dataset: {}, textContent: "", classList: { toggle() {} }, setAttribute() {}, addEventListener(t, f) { this.listeners[t] = f; } }), others.get(id)));
+  const easy = el("diff-easy");
+  easy.dataset.diff = "easy";
+  vm.runInNewContext(script, {
+    document: { getElementById: el, querySelectorAll: (q) => (q === "[data-diff]" ? [easy] : []) },
+    Math: seededMath(1), performance: { now: () => 0 }, setInterval() {},
+  });
+  easy.listeners.click();
+  board.listeners.focus();
+  const cell = cssWidth / 30;
+  // the middle of cell (x, y) as the finger sees it
+  const tap = (x, y) => {
+    squares.length = 0;
+    board.listeners.mouseup({ button: 0, clientX: 10 - scrollLeft + (x + 0.5) * cell, clientY: 50 + (y + 0.5) * cell });
+    const [px, py] = squares.at(-1);
+    return [Math.round((px - 1.5) / CELL), Math.round((py - 1.5) / CELL)];
+  };
+  return { tap, hudFlags: () => el("hud-flags").textContent };
+}
+
+for (const [name, read] of Object.entries(pages)) {
+  test(`${name}: on a phone-width layout a tap lands on the cell under the finger`, () => {
+    for (const layout of [{ cssWidth: 720, scrollLeft: 0 }, { cssWidth: 720, scrollLeft: 383 }, { cssWidth: 745, scrollLeft: 20 }]) {
+      const page = openNarrow(read(), layout);
+      for (const [x, y] of [[0, 0], [1, 0], [14, 9], [15, 10], [28, 19], [29, 19], [29, 0], [0, 19]]) {
+        assert.deepEqual(page.tap(x, y), [x, y], `${JSON.stringify(layout)} cell ${x},${y}`);
+      }
+    }
+  });
+
+  test(`${name}: the board stays at least 24 px a cell and scrolls inside its panel`, () => {
+    const html = read();
+    assert.match(html, /<div id="board-wrap" class="board-wrap[^"]*">\s*<canvas id="board"/);
+    assert.match(html, /\.board-wrap\s*\{[^}]*overflow-x:\s*auto/);
+    assert.match(html, /canvas\s*\{[^}]*min-width:\s*720px/, "30 columns x 24 px");
+    assert.match(html, /\.shell\s*\{[^}]*\bwidth:\s*822px;[^}]*max-width:\s*100%/, "desktop panel as before (780 px board)");
+  });
+}
