@@ -166,7 +166,31 @@ return { SIZE, Game2048 };
 })();
 
 const { Game2048, SIZE } = __mod0;
-const game = new Game2048();
+// The game in progress survives reloads, as in the original 2048: the board, score and won/keep-playing
+// flags are saved after every draw in the original's own format and read back at start-up. Anything
+// that does not look like a saved game is ignored and a new game starts.
+const SAVE_KEY = "rea-2048-game";
+const isTile = (t) => t === null || (typeof t === "object" && Number.isInteger(t.value) && t.value >= 2 && (t.value & (t.value - 1)) === 0);
+function readSaved() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const cells = s && s.grid && s.grid.cells;
+    if (!Array.isArray(cells) || cells.length !== SIZE) return null;
+    for (const col of cells) if (!Array.isArray(col) || col.length !== SIZE || !col.every(isTile)) return null;
+    if (!cells.some((col) => col.some(Boolean))) return null;
+    if (!(Number.isFinite(s.score) && s.score >= 0) || s.over === true) return null;
+    return { grid: { cells }, score: s.score, over: false, won: s.won === true, keepPlaying: s.keepPlaying === true };
+  } catch { return null; }
+}
+function writeSaved() {
+  try {
+    if (game.over) { localStorage.removeItem(SAVE_KEY); return; }
+    const cells = game.cells.map((col, x) => col.map((value, y) => (value ? { position: { x, y }, value } : null)));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ grid: { size: SIZE, cells }, score: game.score, over: game.over, won: game.won, keepPlaying: game.kept }));
+  } catch {}
+}
+const game = new Game2048({ initial: readSaved() });
+if (!game.hasMoves()) game.restart(); // a saved board with no move left is not a game in progress
 // Best survives reloads: the game object starts at best = 0 on every page load, so the page seeds it
 // from localStorage and saves it whenever it rises, as the Blocks, Dino and Bird pages do.
 // The name is storedBest, not best: draw() writes best.textContent, relying on the implicit global
@@ -174,7 +198,7 @@ const game = new Game2048();
 const readBest = () => { const v = Math.floor(+localStorage.getItem("rea-2048-best")); return v >= 0 && Number.isFinite(v) ? v : 0; };
 let storedBest = 0;
 try { storedBest = readBest(); } catch {}
-game.best = storedBest;
+game.best = Math.max(storedBest, game.score);
 const grid = document.getElementById("grid");
 const cells = [];
 for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const c = document.createElement("div"); c.className = "cell"; grid.append(c); cells.push([x, y, c]); }
@@ -200,6 +224,7 @@ function draw() {
     rows.push(`Row ${y + 1}: ${row.join(", ")}.`);
   }
   document.getElementById("board-desc").textContent = rows.join(" ");
+  writeSaved();
   const msg = document.getElementById("msg");
   msg.classList.toggle("on", s.terminated);
   msgtitle.textContent = s.over ? "Game over" : "You made 2048";
