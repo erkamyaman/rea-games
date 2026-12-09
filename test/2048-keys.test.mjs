@@ -139,6 +139,7 @@ for (const [name, read] of Object.entries(pages)) {
       JSON.stringify({ grid: { cells: Array.from({ length: 4 }, () => Array(4).fill({ value: "2" })) }, score: 0 }),
       JSON.stringify({ grid: { cells: Array.from({ length: 4 }, () => Array(4).fill({ value: 2 })) }, score: "abc" }),
       JSON.stringify({ grid: { cells: Array.from({ length: 4 }, () => Array(4).fill({ value: 2 })) }, score: -1 }),
+      JSON.stringify({ grid: { cells: Array.from({ length: 4 }, () => [{ value: 4294967297 }, null, null, null]) }, score: 0 }), // 2**32 + 1 is not a power of two
       savedGame({ score: null }),
       // Full board, no equal neighbours: nothing can move, so it is not a game in progress.
       JSON.stringify({ grid: { cells: [0, 1, 2, 3].map((x) => [0, 1, 2, 3].map((y) => tile(x, y, 2 ** (1 + ((x + 2 * y) % 2) + 2 * (y % 2) + (x > 1 ? 4 : 0))))) }, score: 5 }),

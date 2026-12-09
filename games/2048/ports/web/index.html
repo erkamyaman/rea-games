@@ -59,7 +59,9 @@ import { Game2048, SIZE } from "./game2048.mjs";
 // flags are saved after every draw in the original's own format and read back at start-up. Anything
 // that does not look like a saved game is ignored and a new game starts.
 const SAVE_KEY = "rea-2048-game";
-const isTile = (t) => t === null || (typeof t === "object" && Number.isInteger(t.value) && t.value >= 2 && (t.value & (t.value - 1)) === 0);
+// A tile is a power of two from 2 up; BigInt keeps the check exact past 32 bits (a plain & would truncate).
+const isPow2 = (v) => Number.isSafeInteger(v) && v >= 2 && (BigInt(v) & (BigInt(v) - 1n)) === 0n;
+const isTile = (t) => t === null || (typeof t === "object" && isPow2(t.value));
 function readSaved() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
