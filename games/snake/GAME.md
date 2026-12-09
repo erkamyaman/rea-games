@@ -178,8 +178,9 @@ when a game starts. The last move is "right" at load.
 - Winning keeps the speed: after a Rush win the next game starts at the speed the last one ended on.
 - Enter on the high score message does two things: its key down clicks OK (the message closes, the dialog opens and
   the focus goes to `body`), and its key up then plays again. Space and Escape only close the message.
-- Hiding the page while the high score message is open pauses the dead snake: the page pauses a game whose board is
-  playing, and with the message open the board still is. "Play again" does not clear the pause, so the next game starts
+- Hiding the page while the high score message is open pauses the dead snake: the page pauses every board but the
+  waiting one, and with the message open the board is playing. (The original installs its visibility listener only after
+  the first direction key, so it does not pause if the page is hidden before that key.) "Play again" does not clear the pause, so the next game starts
   paused: the first arrow key starts it but the snake does not move, and arrows do nothing until Space unpauses. The
   original page does the same. No recording hides the page (see "Not modelled"), so this was checked against the
   original page by hand only.

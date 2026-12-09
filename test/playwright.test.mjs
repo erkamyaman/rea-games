@@ -34,7 +34,14 @@ test("loads a Playwright install outside the repository by its path", () => {
 });
 
 test("says to set PLAYWRIGHT_PATH when no place has Playwright", () => {
-  assert.throws(() => loadPlaywright([path.join(os.tmpdir(), "rea-games-no-playwright")]), /playwright not found; set PLAYWRIGHT_PATH/);
+  const missing = path.join(os.tmpdir(), "rea-games-no-playwright");
+  assert.throws(
+    () => loadPlaywright([missing]),
+    (e) =>
+      /playwright not found; set PLAYWRIGHT_PATH/.test(e.message) &&
+      e.message.includes(`(looked in: ${missing})`) &&
+      e.message.includes("npm install --no-save playwright && npx playwright install chromium")
+  );
 });
 
 test("a Playwright install that is found but fails to load is reported with its path and reason, not as missing", () => {

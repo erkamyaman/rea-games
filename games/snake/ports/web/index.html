@@ -83,7 +83,7 @@ addEventListener("load", () => {
 });
 </script>
 <script type="module">
-import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
+import { Snake, boardSize, WAITING, READY, PLAYING } from "./snake.mjs";
 
 (function main() {
   // DEMO HOOK (scripts/demo-snake.mjs): when window.__tape is set, the game draws its random numbers from that
@@ -151,7 +151,7 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
     else if (game.dialog === "welcome") { key = "welcome"; title = "Snake"; sub = "Eat the food to grow. Walls and your own tail end the game."; button = "Play"; pick = true; }
     else if (game.dialog === "died") { key = "died"; title = "Game over"; sub = "Length " + game.body.length + "."; button = "Play again"; pick = true; }
     else if (game.dialog === "won") { key = "won"; title = "Board full, you win"; sub = "Length " + game.body.length + "."; button = "Play again"; pick = true; }
-    else if (game.paused && game.board === PLAYING) { key = "paused"; title = "Paused"; sub = "Press Space to go on."; pick = true; }
+    else if (game.paused && game.board !== WAITING) { key = "paused"; title = "Paused"; sub = "Press Space to go on."; pick = true; }
     else if (game.board === READY) { key = "ready"; }
     else key = "";
     if (key === shown) return;
@@ -219,7 +219,7 @@ import { Snake, boardSize, READY, PLAYING } from "./snake.mjs";
     tapeUsed: () => used,
   };
   // like the original, a game pauses when the page is hidden
-  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board === PLAYING && !game.paused) game.setPaused(true); });
+  document.addEventListener("visibilitychange", () => { last = null; if (document.hidden && !TAPE && game.board !== WAITING && !game.paused) game.setPaused(true); });
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = "1";
 })();

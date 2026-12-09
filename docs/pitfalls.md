@@ -236,3 +236,9 @@ find Playwright with `loadPlaywright()`, and close the browser and any server in
 left fewer cases in `cases/` with the old ones hidden in the stage, which `verify` counted as a complete set. Write the
 marker under a temporary name and rename it, keep the last rename inside the rollback, and make `caseFiles` and `packCases`
 refuse a folder that holds a `.record-*/.commit`.
+
+**`pointerdown` is also the start of a drag.** The bricks page tapped Space on every press of the court, so dragging the paddle
+during "ready... set..." launched the ball. Launch on `pointerup` when the pointer did not move since `pointerdown`, and let
+a drag only move the paddle.
+
+**A comment saying "like the original" is a claim to check against the original's condition.** Snake's page paused on hide only when the board was playing, while the original pauses for every board state but "not ready" once its visibility listener exists (it installs the listener only after the first direction key, so hiding the page after the welcome Play but before that key does not pause it), so a game hidden after "play again" ran at once on the page. Copy the original's condition, not a reading of it.

@@ -40,6 +40,7 @@ function cliRoot(games = {}) {
     const ports = g.ports ?? { web: { cmd: ["node", "ports/web/run.mjs"] } };
     const meta = { name, original: { repo: "test/test", license: "MIT" }, record: "record.mjs", ports };
     if (g.original === null) delete meta.original;
+    if (g.record === null) delete meta.record;
     fs.writeFileSync(path.join(game, "game.json"), JSON.stringify(meta));
     fs.writeFileSync(path.join(game, "record.mjs"), g.record ?? STUB_RECORD);
     for (const [f, contents] of Object.entries(g.cases ?? {})) fs.writeFileSync(path.join(game, "cases", f), contents);
@@ -174,6 +175,26 @@ test("a record whose recorder cannot be imported keeps the packed cases", () => 
     const x = r.run("record", "demo");
     assert.equal(x.status, 1);
     assert.deepEqual(r.files("demo"), ["a.json.gz", "b.json.gz"]);
+  });
+});
+
+test("a game.json with no record field fails with a message naming the file and field", () => {
+  withRoot(demo(null, { "a.json.gz": gzipped('{"case":"a"}') }), (r) => {
+    const before = r.files("demo");
+    const x = r.run("record", "demo");
+    assert.equal(x.status, 1);
+    assert.match(x.stderr, /^games\/demo\/game\.json has no "record" \(the recorder file, such as "record\.mjs"\)$/m);
+    assert.deepEqual(r.files("demo"), before);
+  });
+});
+
+test("a recorder that exports no record function fails with a message naming the file", () => {
+  withRoot(demo(`export async function main() {}\n`, { "a.json.gz": gzipped('{"case":"a"}') }), (r) => {
+    const before = r.files("demo");
+    const x = r.run("record", "demo");
+    assert.equal(x.status, 1);
+    assert.match(x.stderr, /^games\/demo\/record\.mjs does not export a record\(\) function$/m);
+    assert.deepEqual(r.files("demo"), before);
   });
 });
 

@@ -175,6 +175,32 @@ for (const [name, load] of Object.entries(pages)) {
     assert.equal(p.send("keydown", "ArrowDown", "BODY"), true);
   });
 
+  test(`${name}: hiding the page after "play again" pauses the new game, so the first arrow starts it paused`, () => {
+    const p = openPage(load());
+    p.press(" ");
+    p.press("ArrowUp");
+    for (let i = 0; i < 20; i++) p.tick(16);
+    p.press("Escape");
+    p.press("Enter");
+    p.hide();
+    p.tick();
+    p.press("ArrowDown");
+    for (let i = 0; i < 25; i++) p.tick(16);
+    assert.equal(p.text("msgtitle"), "Paused");
+  });
+
+  test(`${name}: a game paused after "play again" shows the pause message before the first arrow`, () => {
+    const p = openPage(load());
+    p.press(" ");
+    p.press("ArrowUp");
+    for (let i = 0; i < 20; i++) p.tick(16);
+    p.press("Escape");
+    p.press("Enter");
+    p.hide();
+    p.tick();
+    assert.equal(p.text("msgtitle"), "Paused");
+  });
+
   test(`${name}: a pad button acts once for a finger and once for a keyboard or screen reader click`, () => {
     const p = openPage(load());
     p.press(" ");
