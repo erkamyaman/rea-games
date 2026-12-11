@@ -1,5 +1,10 @@
-; Engine configuration file. Headless runner for the rea-games check; the playable game is ../web.
+; Engine configuration file. Headless runner for the rea-games check, and the playable scene.
 config_version=5
 
 [application]
 config/name="rea-mines"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=820
+window/size/viewport_height=640

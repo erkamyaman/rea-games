@@ -132,7 +132,7 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 |---|---|
 | Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines, Cruel Mines, Snake, Rocks), verified |
 | Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy windows were played on Windows only: see `docs/STATUS.md`) |
-| Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird, Blocks and Mines, verified: a headless runner passes every case (Mines has the runner only, no playable scene). Each playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test, and was played on Windows with Godot 4.7.2, not on 4.4 (details in `docs/STATUS.md`) |
+| Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird, Blocks and Mines, verified: a headless runner passes every case. Each playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test. The first four were played on Windows with Godot 4.7.2, not on 4.4; the Mines scene was run with Godot 4.4.1 on Linux, driven by a script rather than played by hand (details in `docs/STATUS.md`) |
 | Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
 | Capacitor (wrap the web build for iOS/Android) | `apps/capacitor`: 2048, Dino, Canvas Bird and Blocks in an Android app (the pages from `docs/play/`, copied unchanged), played with touch on one Android 15 emulator (Pixel 8 Pro, built on Windows). No iOS project yet, and no real device was tried |
 

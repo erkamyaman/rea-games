@@ -128,8 +128,19 @@ each time: drawing rows before columns and dropping the `v > 0` clamp (0 of 14 p
 (10 of 14), a timer that drops its millisecond remainder (7 of 14), requiring every flag to sit on a mine before the win
 (13 of 14), and counting only real flags in a chord instead of the quirky "unflagged" state (13 of 14). Running past the
 end of the tape exits 1 with the runner's message (seen with the rows-before-columns break: the redraw loop then runs
-more times than the recording). The flood fill uses an explicit stack, not recursion (the result is the same cells). There is no playable
-Godot scene for Mines, so nothing was looked at on screen.
+more times than the recording). The flood fill uses an explicit stack, not recursion (the result is the same cells).
+
+The playable Godot scene (`ports/godot/main.tscn` and `main.gd`, its own flat-shape art) plays `mines.gd` unchanged: a
+subclass in `main.gd` replaces only `rng()` with Godot's `randf()` instead of the tape. 1, 2 and 3 or a click on a button
+pick the difficulty, a left click opens, a right click flags or unflags a hidden cell or chords on an open number, R starts
+a new board and M or Escape goes back to the start screen. It was run with Godot 4.4.1 on Linux on 2026-12-11, not played
+by hand: `smoke.gd` loads the scene headless and sends real key and mouse events, and printed a Medium board whose first
+click was safe, a flag set and taken off (the cell then holds the quirky "unflagged" 0), the timer at 2 after 2.5 seconds,
+a chord that opened 14 cells, a loss with the timer stopped, a win after flagging every mine ("You won! :D"), R, M, 3,
+Escape and 1, and a click off the board ignored. Three frames (start screen, a board with flags at 3 s, the lost board
+with every mine shown) were rendered under Xvfb with the OpenGL driver and looked at. `verify mines --port godot` on the
+same 4.4.1 printed 14/14 cases identical, 628 inputs, 642 recorded states. Not tried: a real mouse and window, Windows,
+macOS, and Godot 4.7.
 
 The play page (`docs/play/mines.html`) draws its own tiles, numbers and flags; it was played in Chromium (easy board,
 a reveal with a flood fill, a flag) with no console errors. Gaps: the original's animations, its image drawing and the
@@ -232,7 +243,7 @@ below the game. The app icon and splash are Capacitor's defaults.
 - The Dino and Canvas Bird originals are small copies of open-source projects (see `NOTICE`), not the commercial games.
 - Dino's first key press starts a second update chain in the original (two updates per frame); the port reproduces it.
   It was found by comparing, and is written up in `games/dino/GAME.md`.
-- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Mines also has a Godot runner (no scene); Bricks, Paddles, Cruel Mines, Snake and Rocks have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
+- Godot and Bevy ports now exist for 2048, Dino, Canvas Bird and Blocks (see the tables above); Mines also has a Godot runner and a playable scene (see the Mines section); Bricks, Paddles, Cruel Mines, Snake and Rocks have a web port only, and Unity has 2048 only (see "2048 Unity port" above). For 2048, the Godot playable scene (`main.tscn`) was loaded
   headless and fed key presses without errors (`smoke.gd`, like the other three), and was played on Windows 11 with Godot 4.7.2 (CI runs 4.4.1), on 2026-12-06, the arrow keys and WASD slide and merge tiles, R restarts, and 500 key presses played a game to "Game over" (score 2304) and R started a new one. Frames were looked at. Not tried: the 2048 tile and K, macOS and Linux. Godot 4.4.1 was downloaded from the
   official release and checked against the published SHA-512 before use. Breaking the GDScript port (spawn odds, win
   threshold) made 3 and 16 of 19 cases pass, so the check bites there too.
