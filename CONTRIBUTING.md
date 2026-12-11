@@ -7,7 +7,7 @@ The most useful contribution is **a new game that passes its own recording**, or
 Work in this order. Each step names the file you touch and the command to run. The skill is the whole workflow: read `skills/rea-games/SKILL.md` first, and write the behaviour spec in the [`GAME.md` format](docs/game-md.md).
 
 1. Open (or pick up) the request issue, created from `.github/ISSUE_TEMPLATE/new-game.md`; it already carries the `game` label. Say which licence the original is under in the issue first. Pick a game whose source you may run and redistribute (MIT, BSD, Apache, public domain). No commercial games, no trademarked names, no art or sound from the original.
-2. Scaffold it: `node bin/rea-games.mjs new <game>`. This creates `games/<game>/game.json`, `games/<game>/record.mjs`, `games/<game>/GAME.md`, `games/<game>/ports/web/run.mjs`, `games/<game>/ports/web/index.html`, and `games/<game>/cases/`.
+2. Scaffold it: `node bin/rea-games.mjs new <game>`. This creates `games/<game>/game.json`, `games/<game>/record.mjs`, `games/<game>/GAME.md`, `games/<game>/ports/web/run.mjs`, `games/<game>/ports/web/index.html`, `games/<game>/ports/web/favicon.png`, and `games/<game>/cases/`.
 3. Vendor the original unmodified under `originals/<game>` with its licence, and add a line to `NOTICE`.
 4. Fill in `games/<game>/game.json` (see `game.json` port keys below). Its `original` entry records the source repo, licence and path; its `record` entry records how to record it.
 5. Record it (`record.mjs`), write `GAME.md`, write the port, and make `node bin/rea-games.mjs verify <game>` print every case identical.
