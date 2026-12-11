@@ -246,3 +246,8 @@ a drag only move the paddle.
 **`:=` cannot infer a type from an untyped object.** In a Godot smoke script, `var x := n % g.COLS` stopped the whole
 script with a parse error because `g` (the scene's game) has no static type. Give the variable its type (`var x: int = ...`)
 and run the script once with the Godot version CI uses before committing it.
+
+**A full-window Control swallows clicks meant for `_unhandled_input`.** The Mines Godot scene's root `Control` kept the
+default `mouse_filter` (stop), so with a display every click was taken as GUI input and the board never saw it. A headless
+run did not show it, and a smoke test that calls `_unhandled_input` directly cannot. Set `mouse_filter = 2` on a root that
+reads clicks in `_unhandled_input`, and send the smoke test's events with `root.push_input` under a display (`xvfb-run`).

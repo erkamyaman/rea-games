@@ -1,6 +1,7 @@
 # Smoke test of the playable scene, not part of the check: godot --headless --path ports/godot --script smoke.gd
-# Loads main.tscn, picks a difficulty, sends key presses and mouse clicks, and prints the game state. It proves the
-# scene runs and reacts to input, not that it looks right.
+# Loads main.tscn, picks a difficulty, sends key presses and mouse clicks through the window's input (so a Control
+# that swallows clicks shows up here, at least with a display: run it under a real or virtual display to see that),
+# and prints the game state. It proves the scene runs and reacts to input, not that it looks right.
 extends SceneTree
 
 var main
@@ -10,7 +11,7 @@ func key(code: int) -> void:
 	e.keycode = code
 	e.physical_keycode = code
 	e.pressed = true
-	main._unhandled_input(e)
+	root.push_input(e)
 
 func click(at: Vector2, button: int) -> void:
 	var e := InputEventMouseButton.new()
@@ -18,7 +19,10 @@ func click(at: Vector2, button: int) -> void:
 	e.global_position = at
 	e.button_index = button
 	e.pressed = true
-	main._unhandled_input(e)
+	root.push_input(e)
+	var up := e.duplicate()
+	up.pressed = false
+	root.push_input(up)
 
 func cell_center(x: int, y: int) -> Vector2:
 	return main.board_origin() + (Vector2(x, y) + Vector2(0.5, 0.5)) * main.CELL

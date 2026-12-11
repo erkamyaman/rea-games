@@ -134,11 +134,14 @@ The playable Godot scene (`ports/godot/main.tscn` and `main.gd`, its own flat-sh
 subclass in `main.gd` replaces only `rng()` with Godot's `randf()` instead of the tape. 1, 2 and 3 or a click on a button
 pick the difficulty, a left click opens, a right click flags or unflags a hidden cell or chords on an open number, R starts
 a new board and M or Escape goes back to the start screen. It was run with Godot 4.4.1 on Linux on 2026-12-11, not played
-by hand: `smoke.gd` loads the scene headless and sends real key and mouse events, and printed a Medium board whose first
+by hand: `smoke.gd` loads the scene and pushes key and mouse events through the window's input, headless and under Xvfb
+(a virtual display), and printed a Medium board whose first
 click was safe, a flag set and taken off (the cell then holds the quirky "unflagged" 0), the timer at 2 after 2.5 seconds,
 a chord that opened 14 cells, a loss with the timer stopped, a win after flagging every mine ("You won! :D"), R, M, 3,
 Escape and 1, and a click off the board ignored. Three frames (start screen, a board with flags at 3 s, the lost board
-with every mine shown) were rendered under Xvfb with the OpenGL driver and looked at. `verify mines --port godot` on the
+with every mine shown) were rendered under Xvfb with the OpenGL driver and looked at. The scene's root sets
+`mouse_filter = 2` (ignore): with Godot's default, the full-window root swallowed every click before `_unhandled_input`
+under Xvfb (the difficulty stayed 0 after a click on Medium), while the headless run did not show it. `verify mines --port godot` on the
 same 4.4.1 printed 14/14 cases identical, 628 inputs, 642 recorded states. Not tried: a real mouse and window, Windows,
 macOS, and Godot 4.7.
 
