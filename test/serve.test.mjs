@@ -51,6 +51,8 @@ test("serves the folder on 127.0.0.1 only, with the right content types", async 
     assert.equal((await raw(s.port, "/index.html?x=1")).body, "<p>home</p>");
     assert.equal((await raw(s.port, "/game.mjs")).type, "text/javascript");
     assert.equal((await raw(s.port, "/style.css")).type, "text/css");
+    fs.writeFileSync(path.join(t.dir, "LOGO.PNG"), "png");
+    assert.equal((await raw(s.port, "/LOGO.PNG")).type, "image/png");
     assert.equal((await raw(s.port, "/sub/")).body, "<p>sub</p>");
     assert.equal((await raw(s.port, "/nope.js")).status, 404);
     assert.equal((await raw(s.port, "/sub")).status, 404);
