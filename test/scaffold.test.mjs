@@ -15,8 +15,12 @@ function makeRoot() {
 test("rejects names that are not lowercase letters, digits and dashes", () => {
   const root = makeRoot();
   try {
-    for (const name of ["My Game", "-x"]) {
-      assert.throws(() => scaffold(root, name), /lowercase letters, digits and dashes/, name);
+    for (const [name, suggestion] of [["My_Game", "my-game"], ["space invaders", "space-invaders"], ["-x", "x"], ["__Tetris  2!", "tetris-2"]]) {
+      assert.throws(() => scaffold(root, name), { message: `${JSON.stringify(name)} is not a game name: use lowercase letters, digits and dashes, such as ${suggestion}` }, name);
+    }
+    // Nothing usable left, or only the reserved name: no suggestion.
+    for (const name of ["___", "", "ALL", "-all-"]) {
+      assert.throws(() => scaffold(root, name), { message: `${JSON.stringify(name)} is not a game name: use lowercase letters, digits and dashes` }, name);
     }
     assert.ok(!fs.existsSync(path.join(root, "games")), "a rejected name writes nothing");
   } finally {
