@@ -264,15 +264,19 @@ test("invalid port output is named clearly and does not stop the next game", () 
     notrace: { web: { cmd: ["node", "-e", 'process.stdout.write("{}")'] } },
     trace: { web: { cmd: ["node", "-e", 'process.stdout.write(JSON.stringify({ trace: [] }))'] } },
     array: { web: { cmd: ["node", "-e", 'process.stdout.write(JSON.stringify({ trace: {}, tapeUsed: 1 }))'] } },
+    neg: { web: { cmd: ["node", "-e", 'process.stdout.write(JSON.stringify({ trace: [], tapeUsed: -1 }))'] } },
+    frac: { web: { cmd: ["node", "-e", 'process.stdout.write(JSON.stringify({ trace: [], tapeUsed: 1.5 }))'] } },
     good: { web: {} },
   });
   try {
-    const results = verifyGames(root, ["null", "notrace", "trace", "array", "good"], null, quiet);
+    const results = verifyGames(root, ["null", "notrace", "trace", "array", "neg", "frac", "good"], null, quiet);
     assert.deepEqual(results.map((r) => r.failures[0]?.problem), [
       'port output is not an object with "trace" and "tapeUsed"',
       'port output has no "trace" array',
       'port output has no "tapeUsed" number',
       'port output has no "trace" array',
+      'port output has no "tapeUsed" number',
+      'port output has no "tapeUsed" number',
       undefined,
     ]);
     assert.deepEqual([results.at(-1).passed, results.at(-1).cases], [1, 1]);
