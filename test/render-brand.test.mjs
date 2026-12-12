@@ -43,6 +43,15 @@ test("render-brand finds Playwright through PLAYWRIGHT_PATH and names the ports 
     assert.doesNotMatch(social, /web · Rust · Godot/);
     const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
     for (const word of ["Godot", "Bevy", "Unity"]) assert.match(readme, new RegExp(word), `README mentions ${word}`);
+
+    // From another directory it still reads and writes docs/ in its own root; the preview path stays relative to the cwd.
+    fs.rmSync(path.join(dir, "docs/assets/logo.png"));
+    const elsewhere = path.join(dir, "elsewhere");
+    fs.mkdirSync(elsewhere);
+    const r2 = spawnSync(process.execPath, [path.join(dir, "scripts/render-brand.mjs"), "preview.png"], { cwd: elsewhere, env, encoding: "utf8" });
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.ok(fs.existsSync(path.join(dir, "docs/assets/logo.png")), "wrote docs/assets/logo.png in the temp root");
+    assert.ok(fs.existsSync(path.join(elsewhere, "preview.png")), "wrote the preview relative to the cwd");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
