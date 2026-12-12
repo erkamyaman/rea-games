@@ -727,19 +727,20 @@ test("a case of the wrong shape is named and the other cases still run", () => {
   const root = makeRoot({ a: { web: {} } });
   const cases = path.join(root, "games", "a", "cases");
   const good = fs.readFileSync(path.join(cases, "one.json"), "utf8");
-  const wrong = { "a-null.json": "null", "b-notape.json": '{"inputs":[],"trace":[]}', "c-array.json": "[]", "d-inputs.json": '{"inputs":{},"tape":[],"trace":[]}', "e-trace.json": '{"inputs":[],"tape":[],"trace":null}' };
+  const wrong = { "a-null.json": "null", "b-notape.json": '{"inputs":[],"trace":[]}', "c-array.json": "[]", "d-inputs.json": '{"inputs":{},"tape":[],"trace":[]}', "e-trace.json": '{"inputs":[],"tape":[],"trace":null}', "f-empty.json": '{"inputs":[0],"tape":[],"trace":[]}' };
   for (const [f, raw] of Object.entries(wrong)) fs.writeFileSync(path.join(cases, f), raw);
   fs.writeFileSync(path.join(cases, "z-last.json"), good);
   try {
     const lines = [];
     const [r] = verifyGames(root, ["a"], null, (l) => lines.push(l));
     assert.equal(r.error, undefined);
-    assert.deepEqual([r.cases, r.passed], [7, 2]);
+    assert.deepEqual([r.cases, r.passed], [8, 2]);
     assert.deepEqual(r.failures.map((f) => f.file), Object.keys(wrong));
     for (const f of r.failures) assert.match(f.problem, /^cannot read the case \(/, f.file);
     assert.match(r.failures[1].problem, /no "tape" array/);
+    assert.equal(r.failures[5].problem, 'cannot read the case ("trace" is empty; it starts with the state before the first input)');
     assert.ok(lines.includes("  ok   z-last.json  (2 inputs)"), lines.join("\n"));
-    assert.ok(lines.some((l) => l.startsWith("  => 2/7 cases identical")), lines.join("\n"));
+    assert.ok(lines.some((l) => l.startsWith("  => 2/8 cases identical")), lines.join("\n"));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
