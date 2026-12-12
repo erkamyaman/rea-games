@@ -17,7 +17,14 @@ const out = path.resolve(process.argv[2] ?? "docs/assets/blocks.gif");
 const name = process.argv[3] ?? "bot-quads-33ms";
 const EVERY = Number(process.argv[4] ?? 5);
 // cases are stored gzipped; read in memory, nothing is written to games/blocks/cases
-const file = path.join(root, "games/blocks/cases", name + ".json");
+const casesDir = path.join(root, "games/blocks/cases");
+const file = path.join(casesDir, name + ".json");
+if (!fs.existsSync(file) && !fs.existsSync(file + ".gz")) {
+  // a mistyped case: say which ones there are, before any browser or temp folder
+  const cases = [...new Set(fs.readdirSync(casesDir).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
+  console.error(`demo-blocks: no case "${name}" in games/blocks/cases (cases: ${cases.join(", ")})`);
+  process.exit(2);
+}
 const c = JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : zlib.gunzipSync(fs.readFileSync(file + ".gz")).toString("utf8"));
 const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 760));
 

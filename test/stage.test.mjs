@@ -80,10 +80,11 @@ test("writing a non-string case rejects with the case name and leaves old cases 
 test("only case file names inside the folder are accepted", async () => {
   const t = tempCases({ "a.json": "old a" });
   try {
-    for (const bad of ["../x.json", "sub/x.json", "x.txt", "x.json.gz"]) {
+    for (const bad of ["../x.json", "sub/x.json", "x.txt", "x.json.gz", ".json", ".hidden.json"]) {
       await assert.rejects(stageCases(t.cd, async (write) => { write(bad, "x"); }), /not a case file name/, bad);
     }
     assert.deepEqual(t.list(), ["a.json"]);
+    assert.equal(t.read("a.json"), "old a");
   } finally { done(t); }
 });
 

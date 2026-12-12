@@ -3,6 +3,10 @@
 Mistakes already made in this repository, each with the rule that prevents it. Add one in the same change whenever a
 mistake is worth not repeating.
 
+**The landing page could omit a game or keep old verification counts while tests passed.** Check its cards against
+the games with a play page, and derive each card's case and input counts from `loadCases`, not another copied table.
+`test/play-links.test.mjs` reports missing, duplicate and unknown cards and stale counts together, naming each game.
+
 **A fixture with wrong tile positions made the original misbehave.** 2048 moves tiles by their own `x`/`y`, not by their
 place in the grid, so a saved game built with every `position.x = 0` produced a trace no sane port could match. Build
 fixtures so every field agrees with the cell it sits in, and look at a few steps of each hand-made case.
@@ -77,7 +81,9 @@ right either, because a port may log an error before the one that ends it. `cras
 line and adds the first frame of the stack under it. A message can go on in lines that are not indented
 (`new Error("boom\ndetail")`, an `assert.deepStrictEqual` diff), so from there it goes up to the line where the error
 begins, `Error: boom` or `AssertionError [ERR_ASSERTION]: ...`, but not past an earlier stack. Check a message taken from
-another program's output against what it really prints.
+another program's output against what it really prints. Rust panics hit the same trap because a trailing
+`RUST_BACKTRACE=1` backtrace hint pushed the panic location out of the last two lines. `crashReason` drops only that
+standard hint, keeping location and message.
 
 **A port matched the hint text everywhere but one press.** Cruel Mines' port computed "could a flag off the boundary be
 on an empty cell" exactly, and 13 of 14 cases passed. The original builds that question as a cardinality counter over
