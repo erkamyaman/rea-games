@@ -61,6 +61,10 @@ valid and does nothing, so `docs/play` loaded with `undefined` and `bundle.mjs` 
 `export *`, `export default` and an indented `export` have no local binding the page can return. `bundle.mjs` exits 1
 and names the module and the line. `npm test` covers both.
 
+**A relative PLAYWRIGHT_PATH failed to load.** Node's `createRequire` treats bare paths as package names
+and resolves `./` paths from `lib/playwright.mjs`. To use the working directory, `playwrightPlaces()` now
+calls `path.resolve` on relative values, and `test/playwright.test.mjs` covers a relative path.
+
 **One driver ignored PLAYWRIGHT_PATH.** Four drivers each had a copy of the Playwright lookup, and Dino called
 `require("playwright")` itself, so with Playwright installed outside the repository `record dino` failed with Node's
 "Cannot find module" while the others worked. Every driver loads it with `loadPlaywright()` from `lib/playwright.mjs`,

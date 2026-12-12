@@ -19,6 +19,7 @@ function installedHere() {
 test("PLAYWRIGHT_PATH is one of the places searched", () => {
   assert.ok(playwrightPlaces({ PLAYWRIGHT_PATH: "/somewhere/playwright" }).includes("/somewhere/playwright"));
   assert.ok(!playwrightPlaces({}).includes(undefined));
+  assert.ok(playwrightPlaces({ PLAYWRIGHT_PATH: "rel/playwright" }).includes(path.resolve("rel/playwright")));
 });
 
 test("loads a Playwright install outside the repository by its path", () => {
