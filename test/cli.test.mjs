@@ -98,7 +98,7 @@ test("an unknown command is named on the first line of stderr and exits 2", () =
   const r = run("frobnicate");
   assert.equal(r.status, 2);
   assert.equal(r.stderr.split("\n")[0], 'rea-games: unknown command "frobnicate"');
-  assert.match(r.stderr, /rea-games verify <game\|all>/);
+  assert.match(r.stderr, /rea-games verify \[game\|all\]/);
 });
 
 test("--version and -v print the version from package.json", () => {
@@ -120,6 +120,17 @@ test("--help mentions --version", () => {
   assert.equal(column("  rea-games --help, -h"), col);
   assert.match(r.stdout, /^  rea-games --version, -v +print the version from package\.json$/m);
   assert.match(r.stdout, /^  rea-games --help, -h +show this help, on its own or after any command$/m);
+});
+
+test("--help shows the game of pack and verify as optional", () => {
+  const r = run("--help");
+  assert.equal(r.status, 0);
+  const lines = r.stdout.split("\n");
+  const column = (start) => { const l = lines.find((x) => x.startsWith(start)); assert.ok(l, start); return start.length + l.slice(start.length).search(/\S/); };
+  assert.equal(column("  rea-games pack [game|all]"), column("  rea-games list"));
+  assert.match(r.stdout, /^  rea-games pack \[game\|all\] +gzip the cases, of every game when left out /m);
+  assert.match(r.stdout, /^  rea-games verify \[game\|all\] \[--port [^\]]+\] +replay every case through a port, every game and port when left out$/m);
+  assert.doesNotMatch(r.stdout, /(pack|verify) <game/);
 });
 
 test("--help and -h after a command print the help and exit 0", () => {

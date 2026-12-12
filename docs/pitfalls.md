@@ -3,6 +3,10 @@
 Mistakes already made in this repository, each with the rule that prevents it. Add one in the same change whenever a
 mistake is worth not repeating.
 
+**The landing page could omit a game or keep old verification counts while tests passed.** Check its cards against
+the games with a play page, and derive each card's case and input counts from `loadCases`, not another copied table.
+`test/play-links.test.mjs` reports missing, duplicate and unknown cards and stale counts together, naming each game.
+
 **A fixture with wrong tile positions made the original misbehave.** 2048 moves tiles by their own `x`/`y`, not by their
 place in the grid, so a saved game built with every `position.x = 0` produced a trace no sane port could match. Build
 fixtures so every field agrees with the cell it sits in, and look at a few steps of each hand-made case.
