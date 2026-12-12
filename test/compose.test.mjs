@@ -55,3 +55,40 @@ test("compose.py reports missing labels.json before importing Pillow", { skip: s
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("compose.py reports missing ffmpeg before drawing any frame", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-noffmpeg-"));
+  try {
+    fs.writeFileSync(path.join(dir, "labels.json"), JSON.stringify([{ i: 0, same: true }]));
+    const python3 = spawnSync("sh", ["-c", "command -v python3"], { encoding: "utf8" }).stdout.trim();
+    const env = { ...process.env, PATH: dir };
+    const result = spawnSync(python3, [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8", env });
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stderr.trim(), "compose.py: ffmpeg not found on PATH (install it, e.g. from https://ffmpeg.org/download.html)");
+    assert.equal(result.stdout, "");
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("compose.py reports missing Pillow in one line, without a traceback",{ skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-nopillow-"));
+  try {
+    fs.writeFileSync(path.join(dir, "labels.json"), JSON.stringify([{ i: 0, same: true }]));
+    // a stand-in ffmpeg, so the ffmpeg check passes and the Pillow import is reached; -S keeps site-packages (and Pillow) off the path
+    const bin = path.join(dir, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "ffmpeg"), "#!/bin/sh\n");
+    fs.chmodSync(path.join(bin, "ffmpeg"), 0o755);
+    const python3 = spawnSync("sh", ["-c", "command -v python3"], { encoding: "utf8" }).stdout.trim();
+    const env = { ...process.env, PATH: bin };
+    const result = spawnSync(python3, ["-S", script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8", env });
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stderr.trim(), "compose.py: needs Pillow (pip install pillow)");
+    assert.equal(result.stdout, "");
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

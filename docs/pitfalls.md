@@ -256,3 +256,5 @@ and run the script once with the Godot version CI uses before committing it.
 default `mouse_filter` (stop), so with a display every click was taken as GUI input and the board never saw it. A headless
 run did not show it, and a smoke test that calls `_unhandled_input` directly cannot. Set `mouse_filter = 2` on a root that
 reads clicks in `_unhandled_input`, and send the smoke test's events with `root.push_input` under a display (`xvfb-run`).
+
+**A script that needs an outside tool checks for it before the work, not at the end.** `scripts/compose.py` ran `ffmpeg` after drawing every frame, so a machine without it ended in a traceback with the GIF work already done, and a missing Pillow ended in a traceback at import. Check each tool up front (`shutil.which("ffmpeg")`, a guarded import) and exit 2 with one line that says what to install.

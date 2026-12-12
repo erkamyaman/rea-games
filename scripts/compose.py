@@ -1,5 +1,5 @@
 """Puts the original's frames next to the rebuild's and writes a GIF: compose.py <frames dir> <out.gif> <left title> <right title> <unit>"""
-import json, sys, subprocess, os, glob
+import json, sys, subprocess, os, glob, shutil
 if len(sys.argv) < 6:
     print("usage: compose.py <frames dir> <out.gif> <left title> <right title> <unit>", file=sys.stderr)
     sys.exit(2)
@@ -10,7 +10,15 @@ if not os.path.isfile(labels_path):
     print(f"compose.py: {labels_path} not found (a demo script writes it next to the l0000.png and r0000.png frames)", file=sys.stderr)
     sys.exit(2)
 
-from PIL import Image, ImageDraw, ImageFont
+if shutil.which("ffmpeg") is None:
+    print("compose.py: ffmpeg not found on PATH (install it, e.g. from https://ffmpeg.org/download.html)", file=sys.stderr)
+    sys.exit(2)
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:
+    print("compose.py: needs Pillow (pip install pillow)", file=sys.stderr)
+    sys.exit(2)
 
 labels = json.load(open(labels_path, encoding="utf-8"))
 def font(sz, bold=False):
