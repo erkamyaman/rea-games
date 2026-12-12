@@ -30,6 +30,33 @@ test("every game fills in original placeholders and points to an existing origin
   }
 });
 
+test("every game lists its original in NOTICE", () => {
+  const games = listGames(root);
+  assert.ok(games.length > 0);
+  const entries = new Map();
+  let current = null;
+  for (const line of fs.readFileSync(path.join(root, "NOTICE"), "utf8").split(/\r?\n/)) {
+    const match = line.match(/^  (\S+)(?:[ \t]|$)/);
+    if (match) {
+      current = match[1];
+      entries.set(current, `${entries.get(current) ?? ""}\n${line}`);
+    } else if (current && /^(?:  [ \t]+|\t\s*)\S/.test(line)) {
+      entries.set(current, `${entries.get(current)}\n${line}`);
+    } else {
+      current = null;
+    }
+  }
+  for (const g of games) {
+    const { meta } = loadGame(root, g);
+    const origPath = meta.original?.path;
+    const entry = origPath ? entries.get(origPath) : undefined;
+    assert.ok(entry, `${g}: NOTICE has no entry for ${origPath}`);
+    const origRepo = meta.original?.repo;
+    const repoUrl = `https://github.com/${origRepo}`;
+    assert.ok(origRepo && entry.split(/\s+/).includes(repoUrl), `${g}: NOTICE entry for ${origPath} is missing ${repoUrl}`);
+  }
+});
+
 test("every game.json is formatted like rea-games new with a trailing newline", () => {
   const games = listGames(root);
   assert.ok(games.length > 0);
