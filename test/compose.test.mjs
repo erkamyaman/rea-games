@@ -43,3 +43,15 @@ test("compose.py reports missing arguments before importing Pillow", { skip: spa
   assert.equal(result.stderr.trim(), "usage: compose.py <frames dir> <out.gif> <left title> <right title> <unit>");
   assert.equal(result.stdout, "");
 });
+
+test("compose.py reports missing labels.json before importing Pillow", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-missing-"));
+  try {
+    const result = spawnSync("python3", ["-S", script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr.trim(), /^compose\.py: .*labels\.json not found \(a demo script writes it next to the l0000\.png and r0000\.png frames\)$/);
+    assert.equal(result.stdout, "");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

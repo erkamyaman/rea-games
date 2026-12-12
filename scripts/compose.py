@@ -4,10 +4,15 @@ if len(sys.argv) < 6:
     print("usage: compose.py <frames dir> <out.gif> <left title> <right title> <unit>", file=sys.stderr)
     sys.exit(2)
 
+d, out, lt, rt, unit = sys.argv[1:6]
+labels_path = os.path.join(d, "labels.json")
+if not os.path.isfile(labels_path):
+    print(f"compose.py: {labels_path} not found (a demo script writes it next to the l0000.png and r0000.png frames)", file=sys.stderr)
+    sys.exit(2)
+
 from PIL import Image, ImageDraw, ImageFont
 
-d, out, lt, rt, unit = sys.argv[1:6]
-labels = json.load(open(os.path.join(d, "labels.json"), encoding="utf-8"))
+labels = json.load(open(labels_path, encoding="utf-8"))
 def font(sz, bold=False):
     name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
     # DejaVu where Linux keeps it, then where Windows keeps fonts installed for everyone or for one user, then Segoe UI
