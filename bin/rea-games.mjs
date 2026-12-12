@@ -177,7 +177,10 @@ async function main() {
     }
     const game = positional[0] || "all";
     if (portMissing) {
-      const known = game !== "all" && listGames(root).includes(game) ? loadGame(root, game).meta.ports : null;
+      let known = null;
+      if (game !== "all" && listGames(root).includes(game)) {
+        try { known = loadGame(root, game).meta.ports; } catch {}
+      }
       console.error(`--port needs a value${known ? ` (${game} has: ${Object.keys(known).join(", ") || "none"})` : ""}`);
       process.exitCode = 2;
       return;
