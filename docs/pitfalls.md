@@ -174,6 +174,7 @@ kill or a browser timeout mid-run left fresh `.json` next to the old packed copi
 a 36-case game). Recorders now write through `stageCases` (`lib/stage.mjs`), which swaps the cases in only when the whole
 run succeeded, and `verify`, `list` and `pack` refuse a case stored as both `x.json` and `x.json.gz`. A new recorder
 starts from the `rea-games new` stub; test it with a run that is killed halfway.
+Pass `write` a JSON string (such as `JSON.stringify(c)`).
 
 **A port that ignored SIGTERM held `verify` for as long as it liked.** The 120 s limit sent SIGTERM to the runner only, so a
 port that ignored it (or a cargo or shell wrapper that started a helper) outlived the limit and the helper outlived

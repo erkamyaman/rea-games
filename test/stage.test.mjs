@@ -58,6 +58,25 @@ test("a partial recording replaces only the cases it wrote, including their pack
   } finally { done(t); }
 });
 
+test("writing a non-string case rejects with the case name and leaves old cases untouched", async () => {
+  const t = tempCases({ "a.json": "old a" });
+  try {
+    await assert.rejects(
+      stageCases(t.cd, async (write) => {
+        write("b.json", "{}");
+        write("one.json", { ok: true });
+      }),
+      (e) => {
+        assert.match(e.message, /one\.json/);
+        assert.match(e.message, /JSON\.stringify/);
+        return true;
+      }
+    );
+    assert.deepEqual(t.list(), ["a.json"]);
+    assert.equal(t.read("a.json"), "old a");
+  } finally { done(t); }
+});
+
 test("only case file names inside the folder are accepted", async () => {
   const t = tempCases({ "a.json": "old a" });
   try {
