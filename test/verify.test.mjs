@@ -502,11 +502,15 @@ test("a port that exits non-zero with nothing on stderr says so instead of a dan
   }
 });
 
-test("crashReason drops blank lines and the Node.js version line, and keeps a panic's last two lines", () => {
+test("crashReason drops blank lines, the Node.js version line, and Rust's backtrace hint, and keeps a panic's location and message", () => {
   const node = "[eval]:1\nthrow new Error('boom')\n^\n\nError: boom\n    at [eval]:1:7\n    at runScriptInThisContext (node:internal/vm:209:10)\n\nNode.js v22.23.5\n";
   assert.equal(crashReason(node), "Error: boom | at [eval]:1:7");
   const panic = "thread 'main' panicked at src/main.rs:3:5:\nboom\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
-  assert.equal(crashReason(panic), "boom | note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace");
+  assert.equal(crashReason(panic), "thread 'main' panicked at src/main.rs:3:5: | boom");
+  const panicCrlf = "thread 'main' (2527804) panicked at runner/src/main.rs:60:22:\r\nunknown input jump\r\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\r\n";
+  assert.equal(crashReason(panicCrlf), "thread 'main' (2527804) panicked at runner/src/main.rs:60:22: | unknown input jump");
+  const unrelatedNote = "thread 'main' panicked at src/main.rs:3:5:\nboom\nnote: custom context\n";
+  assert.equal(crashReason(unrelatedNote), "boom | note: custom context");
   assert.equal(crashReason(""), "");
 });
 
