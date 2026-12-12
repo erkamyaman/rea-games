@@ -144,7 +144,8 @@ test("new with an invalid name keeps the name-rule error and exits 1", () => {
   withRoot({}, (r) => {
     const x = r.run("new", "Bad_Name");
     assert.equal(x.status, 1);
-    assert.match(x.stderr, /^game names are lowercase letters, digits and dashes$/m);
+    assert.match(x.stderr, /^"Bad_Name" is not a game name: use lowercase letters, digits and dashes, such as bad-name$/m);
+    assert.deepEqual(fs.existsSync(r.games) ? fs.readdirSync(r.games) : [], [], "nothing is written");
   });
 });
 
