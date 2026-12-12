@@ -45,6 +45,34 @@ test("says to set PLAYWRIGHT_PATH when no place has Playwright", () => {
   );
 });
 
+test("a PLAYWRIGHT_PATH that points at node_modules is named, with the playwright folder inside it suggested", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-games-playwright-"));
+  try {
+    const modules = path.join(dir, "node_modules");
+    const pw = path.join(modules, "playwright");
+    fs.mkdirSync(pw, { recursive: true });
+    fs.writeFileSync(path.join(pw, "index.js"), "module.exports = { chromium: 'fake' };\n");
+    const env = { PLAYWRIGHT_PATH: modules };
+    assert.throws(
+      () => loadPlaywright([modules], env),
+      (e) =>
+        e.message.includes(`PLAYWRIGHT_PATH=${modules}`) &&
+        e.message.includes("must be the playwright folder itself") &&
+        e.message.includes(`try PLAYWRIGHT_PATH=${pw}`) &&
+        !/set PLAYWRIGHT_PATH/.test(e.message)
+    );
+    const empty = path.join(dir, "empty");
+    fs.mkdirSync(empty);
+    assert.throws(
+      () => loadPlaywright([empty], { PLAYWRIGHT_PATH: empty }),
+      (e) => e.message.includes(`PLAYWRIGHT_PATH=${empty}`) && !/try PLAYWRIGHT_PATH/.test(e.message) && !/set PLAYWRIGHT_PATH/.test(e.message)
+    );
+    assert.equal(loadPlaywright([pw], { PLAYWRIGHT_PATH: pw }).chromium, "fake");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a Playwright install that is found but fails to load is reported with its path and reason, not as missing", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-games-playwright-"));
   try {
