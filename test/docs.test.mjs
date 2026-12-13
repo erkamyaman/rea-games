@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { scaffold } from "../lib/scaffold.mjs";
+import { loadCases } from "../lib/verify.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
@@ -234,6 +235,22 @@ test("the README games and recorded-inputs badges match games/ and the play tabl
   assert.ok(inputsBadge, "README is missing the recorded inputs badge");
   assert.equal(decodeURIComponent(inputsBadge[1]), expectedFormatted, "recorded inputs badge does not match play table sum");
   assert.equal(inputsBadge[2], expectedFormatted, "recorded inputs badge alt text does not match play table sum");
+});
+
+test("the README play table case and input counts match the recordings", () => {
+  const { rows } = playRows();
+  for (const [game, { row }] of Object.entries(rows)) {
+    const cases = loadCases(path.join(root, "games", game));
+    const inputs = cases.reduce((sum, c) => sum + JSON.parse(c.raw).inputs.length, 0);
+    const expected = `${cases.length} cases, ${inputs.toLocaleString("en-US")} inputs`;
+    const m = row.match(/(\d+\s+cases,\s*[\d,]+\s+inputs)/);
+    assert.ok(m, `${game}: play table row has no case/input counts: ${row}`);
+    assert.equal(
+      m[1],
+      expected,
+      `${game}: README says ${m[1]}; games/${game}/cases has ${expected}`,
+    );
+  }
 });
 
 test("bug report template asks for verify's => line", () => {
