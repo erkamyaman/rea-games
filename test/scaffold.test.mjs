@@ -121,3 +121,14 @@ test("CONTRIBUTING.md step 2 names every file written by scaffold()", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("non-string game names are rejected without suggesting \"null\" or \"undefined\"", () => {
+  const root = makeRoot();
+  try {
+    for (const bad of [null, undefined, 123]) {
+      assert.throws(() => scaffold(root, bad), (e) => /is not a game name/.test(e.message) && !e.message.includes("such as"));
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

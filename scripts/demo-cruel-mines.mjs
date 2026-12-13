@@ -13,12 +13,18 @@ import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/cruel-mines/driver.mjs";
 
-const pw = loadPlaywright();
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/cruel-mines.gif");
 const name = process.argv[3] ?? "greedy-guesses";
 // cases are stored gzipped; read in memory, nothing is written to games/cruel-mines/cases
-const file = path.join(root, "games/cruel-mines/cases", name + ".json");
+const casesDir = path.join(root, "games/cruel-mines/cases");
+const file = path.join(casesDir, name + ".json");
+if (!fs.existsSync(file) && !fs.existsSync(file + ".gz")) {
+  const cases = [...new Set(fs.readdirSync(casesDir).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
+  console.error(`demo-cruel-mines: no case "${name}" in games/cruel-mines/cases (cases: ${cases.join(", ")})`);
+  process.exit(2);
+}
+const pw = loadPlaywright();
 const c = JSON.parse((fs.existsSync(file + ".gz") ? zlib.gunzipSync(fs.readFileSync(file + ".gz")) : fs.readFileSync(file)).toString("utf8"));
 const BOARD = Number(process.argv[4] ?? 2);
 // the board: from its "new" input up to the next one

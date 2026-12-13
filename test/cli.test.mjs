@@ -557,3 +557,15 @@ test("verify's last lines, the summary included, reach a reader that is slow to 
     r.cleanup();
   }
 });
+
+test("verify <game> --port with missing value still exits 2 when game.json is broken", () => {
+  const r = cliRoot({ bad: { cases: {} } });
+  try {
+    fs.writeFileSync(path.join(r.games, "bad", "game.json"), "{");
+    const x = r.run("verify", "bad", "--port");
+    assert.equal(x.status, 2);
+    assert.equal(x.stderr.trim(), "--port needs a value");
+  } finally {
+    r.cleanup();
+  }
+});

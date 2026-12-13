@@ -11,12 +11,18 @@ import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/canvas-bird/driver.mjs";
 
-const { chromium } = loadPlaywright();
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/canvas-bird.gif");
 const name = process.argv[3] ?? "bot-aims-low";
 const EVERY = Number(process.argv[4] ?? 12);
-const caseFile = path.join(root, "games/canvas-bird/cases", name + ".json");
+const casesDir = path.join(root, "games/canvas-bird/cases");
+const caseFile = path.join(casesDir, name + ".json");
+if (!fs.existsSync(caseFile) && !fs.existsSync(caseFile + ".gz")) {
+  const cases = [...new Set(fs.readdirSync(casesDir).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
+  console.error(`demo-canvas-bird: no case "${name}" in games/canvas-bird/cases (cases: ${cases.join(", ")})`);
+  process.exit(2);
+}
+const { chromium } = loadPlaywright();
 const c = JSON.parse(fs.existsSync(caseFile) ? fs.readFileSync(caseFile, "utf8") : zlib.gunzipSync(fs.readFileSync(caseFile + ".gz")).toString("utf8"));
 const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 1140));
 
