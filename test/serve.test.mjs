@@ -51,6 +51,8 @@ test("serves the folder on 127.0.0.1 only, with the right content types", async 
     assert.equal((await raw(s.port, "/index.html?x=1")).body, "<p>home</p>");
     assert.equal((await raw(s.port, "/game.mjs")).type, "text/javascript");
     assert.equal((await raw(s.port, "/style.css")).type, "text/css");
+    fs.writeFileSync(path.join(t.dir, "LOGO.PNG"), "png");
+    assert.equal((await raw(s.port, "/LOGO.PNG")).type, "image/png");
     assert.equal((await raw(s.port, "/sub/")).body, "<p>sub</p>");
     assert.equal((await raw(s.port, "/nope.js")).status, 404);
     assert.equal((await raw(s.port, "/sub")).status, 404);
@@ -121,6 +123,36 @@ test("demo-blocks names a case that does not exist, lists the ones there are, an
     const cases = [...new Set(fs.readdirSync(path.join(root, "games/blocks/cases")).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
     assert.ok(cases.includes("bot-quads-33ms"));
     assert.equal(lines[0], `demo-blocks: no case "bot-quads-33m" in games/blocks/cases (cases: ${cases.join(", ")})`);
+    assert.equal(fs.existsSync(mark), false, "no browser was launched");
+    assert.deepEqual(fs.readdirSync(tmp), [], "no temp folder was made");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("all other case-reading demo scripts name a missing case and exit 2 before starting a browser", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-demo-cases-"));
+  try {
+    fs.mkdirSync(path.join(dir, "pw"));
+    fs.writeFileSync(path.join(dir, "pw", "package.json"), '{"type":"commonjs"}');
+    fs.writeFileSync(path.join(dir, "pw", "index.js"), 'exports.chromium = { launch: async () => { require("fs").writeFileSync(process.env.FAKE_PW_MARK, ""); throw new Error("launched"); } };');
+    const tmp = path.join(dir, "tmp");
+    fs.mkdirSync(tmp);
+    const mark = path.join(dir, "launched");
+    const env = { ...process.env, PLAYWRIGHT_PATH: path.join(dir, "pw"), FAKE_PW_MARK: mark, TMPDIR: tmp };
+    delete env.NODE_PATH;
+    for (const [script, game] of [
+      ["demo-canvas-bird.mjs", "canvas-bird"],
+      ["demo-cruel-mines.mjs", "cruel-mines"],
+      ["demo-dino.mjs", "dino"],
+      ["demo-snake.mjs", "snake"],
+    ]) {
+      const r = spawnSync(process.execPath, [path.join(root, "scripts", script), path.join(dir, "out.gif"), "no-such-case"], { cwd: root, env, encoding: "utf8" });
+      assert.equal(r.status, 2, `${script}: ${r.stderr}`);
+      const lines = r.stderr.trim().split("\n");
+      assert.equal(lines.length, 1, `${script}: ${r.stderr}`);
+      assert.match(lines[0], new RegExp(`^${script.replace(".mjs", "")}: no case "no-such-case" in games/${game}/cases \\(cases: `));
+    }
     assert.equal(fs.existsSync(mark), false, "no browser was launched");
     assert.deepEqual(fs.readdirSync(tmp), [], "no temp folder was made");
   } finally {

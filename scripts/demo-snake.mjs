@@ -12,13 +12,19 @@ import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/snake/driver.mjs";
 
-const pw = loadPlaywright();
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/snake.gif");
 const name = process.argv[3] ?? "win-tiny";
 const EVERY = Number(process.argv[4] ?? 6);
 // cases are stored gzipped; read in memory, nothing is written to games/snake/cases
-const file = path.join(root, "games/snake/cases", name + ".json");
+const casesDir = path.join(root, "games/snake/cases");
+const file = path.join(casesDir, name + ".json");
+if (!fs.existsSync(file) && !fs.existsSync(file + ".gz")) {
+  const cases = [...new Set(fs.readdirSync(casesDir).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
+  console.error(`demo-snake: no case "${name}" in games/snake/cases (cases: ${cases.join(", ")})`);
+  process.exit(2);
+}
+const pw = loadPlaywright();
 const c = JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : zlib.gunzipSync(fs.readFileSync(file + ".gz")).toString("utf8"));
 const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 700));
 

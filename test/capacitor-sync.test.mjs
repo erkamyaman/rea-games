@@ -2,6 +2,7 @@
 // apps/capacitor/scripts/sync-web.mjs fills the Capacitor web directory from docs/play without editing the pages.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -70,6 +71,24 @@ test("a missing play page stops the sync and says how to build it", () => {
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
     fs.rmSync(play, { recursive: true, force: true });
+  }
+});
+
+test("running sync-web.mjs as a script prints one error line with no stack trace", () => {
+  const dir = tmp();
+  try {
+    const script = path.join(dir, "apps", "capacitor", "scripts", "sync-web.mjs");
+    fs.mkdirSync(path.dirname(script), { recursive: true });
+    fs.copyFileSync(path.join(app, "scripts", "sync-web.mjs"), script);
+    fs.mkdirSync(path.join(dir, "docs", "play"), { recursive: true });
+    const r = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+    assert.equal(r.status, 1);
+    const lines = r.stderr.trim().split("\n");
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^sync-web: docs\/play\/2048\.html is missing/);
+    assert.ok(!r.stderr.includes("at "));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

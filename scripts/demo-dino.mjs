@@ -11,12 +11,18 @@ import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/dino/driver.mjs";
 
-const { chromium } = loadPlaywright();
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/dino.gif");
 const name = process.argv[3] ?? "bot-late-jumper";
 const EVERY = Number(process.argv[4] ?? 15);
-const caseFile = path.join(root, "games/dino/cases", name + ".json");
+const casesDir = path.join(root, "games/dino/cases");
+const caseFile = path.join(casesDir, name + ".json");
+if (!fs.existsSync(caseFile) && !fs.existsSync(caseFile + ".gz")) {
+  const cases = [...new Set(fs.readdirSync(casesDir).filter((f) => /\.json(\.gz)?$/.test(f)).map((f) => f.replace(/\.json(\.gz)?$/, "")))].sort();
+  console.error(`demo-dino: no case "${name}" in games/dino/cases (cases: ${cases.join(", ")})`);
+  process.exit(2);
+}
+const { chromium } = loadPlaywright();
 const c = JSON.parse(fs.existsSync(caseFile) ? fs.readFileSync(caseFile, "utf8") : zlib.gunzipSync(fs.readFileSync(caseFile + ".gz")).toString("utf8"));
 
 
