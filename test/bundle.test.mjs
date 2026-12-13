@@ -235,3 +235,15 @@ test("a nested template literal does not hide an export from the leftover check"
   assert.match(nested, /^return \{ A, D \};$/m);
   assert.throws(bundleModule("const A = `a${`b`}c`; export default 1;\nexport const D = 2;\n"), /export not supported/);
 });
+
+test("comments inside a multiline import list do not break the bundled destructure", () => {
+  const dir = tmpDir("rea-bundle-import-comment-");
+  fs.writeFileSync(path.join(dir, "m.mjs"), "export const A = 2;\nexport const B = 3;\n");
+  const htmlPath = path.join(dir, "index.html");
+  const src = `<script type="module">\nimport {\n  A, // first\n  B as beta /* second */\n} from "./m.mjs";\nwindow.sum = A + beta;\n</script>\n`;
+  const bundled = bundleHtml(src, htmlPath);
+  const js = bundled.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const ctx = { window: {} };
+  vm.runInNewContext(js, ctx);
+  assert.equal(ctx.window.sum, 5);
+});
