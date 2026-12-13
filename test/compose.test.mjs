@@ -92,3 +92,17 @@ test("compose.py reports missing Pillow in one line, without a traceback",{ skip
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("compose.py reports empty labels.json before creating out/ or running ffmpeg", { skip: !python || !ffmpeg }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-empty-"));
+  try {
+    fs.writeFileSync(path.join(dir, "labels.json"), "[]");
+    const result = spawnSync("python3", [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr.trim(), /^compose\.py: .*labels\.json has no frames$/);
+    assert.equal(result.stdout, "");
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

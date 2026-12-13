@@ -20,7 +20,11 @@ except ImportError:
     print("compose.py: needs Pillow (pip install pillow)", file=sys.stderr)
     sys.exit(2)
 
-labels = json.load(open(labels_path, encoding="utf-8"))
+with open(labels_path, encoding="utf-8") as f:
+    labels = json.load(f)
+if not labels:
+    print(f"compose.py: {labels_path} has no frames", file=sys.stderr)
+    sys.exit(2)
 def font(sz, bold=False):
     name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
     # DejaVu where Linux keeps it, then where Windows keeps fonts installed for everyone or for one user, then Segoe UI

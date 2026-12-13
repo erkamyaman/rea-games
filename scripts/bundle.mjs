@@ -65,11 +65,12 @@ function imports(src, dir, out) {
   return src.replace(IMPORT, (_, indent, list, rel, trailing) => {
     const { id, names } = inline(dir, rel, out);
     // A plain destructure would give undefined where the browser refuses to load the module.
-    for (const item of list.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "").split(",")) {
+    const clean = list.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+    for (const item of clean.split(",")) {
       const name = unquote(item.trim().split(/\s+as\s+/)[0]);
       if (name && !names.has(name)) throw new Error(`${rel} does not export ${name}`);
     }
-    const binds = list.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/\s+as\s+/, ": "));
+    const binds = clean.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/\s+as\s+/, ": "));
     return `${indent}const { ${binds.join(", ")} } = ${id};${trailing ?? ""}`;
   });
 }
