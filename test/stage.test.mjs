@@ -227,3 +227,12 @@ test("a stage whose .pid is empty is treated as unknown: kept while young, swept
     assert.ok(!fs.existsSync(stage));
   } finally { done(t); }
 });
+
+test("sweepStages skips a broken .record-* symlink without throwing", () => {
+  const t = tempCases({ "a.json": "old a" });
+  try {
+    fs.symlinkSync(path.join(t.root, "missing-target"), path.join(t.cd, ".record-dangling"));
+    sweepStages(t.cd);
+    assert.ok(fs.lstatSync(path.join(t.cd, ".record-dangling")).isSymbolicLink());
+  } finally { done(t); }
+});
