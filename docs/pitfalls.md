@@ -242,6 +242,10 @@ skipping a publish.
 containment check and bound 0.0.0.0. Use `serveDir` from `lib/serve.mjs` (127.0.0.1, refuses paths outside the folder),
 find Playwright with `loadPlaywright()`, and close the browser and any server in a `finally`, in drivers too.
 
+**An invalid demo frame interval captured only the last step.** `Number()` can return `NaN` or zero, and neither
+makes a usable modulo divisor. Require a positive integer before loading Playwright; use the default only when
+the argument is omitted.
+
 **A recovery marker written in place can block recovery, and a half-finished swap can look complete.** `lib/stage.mjs` wrote
 `.commit` directly, so a full disk left truncated JSON that every later recording choked on, and a kill between two renames
 left fewer cases in `cases/` with the old ones hidden in the stage, which `verify` counted as a complete set. Write the

@@ -15,6 +15,10 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/dino.gif");
 const name = process.argv[3] ?? "bot-late-jumper";
 const EVERY = Number(process.argv[4] ?? 15);
+if (!Number.isInteger(EVERY) || EVERY < 1) {
+  console.error(`demo-dino: every-Nth-step must be a whole number of 1 or more, got ${JSON.stringify(process.argv[4])}`);
+  process.exit(2);
+}
 const casesDir = path.join(root, "games/dino/cases");
 const caseFile = path.join(casesDir, name + ".json");
 if (!fs.existsSync(caseFile) && !fs.existsSync(caseFile + ".gz")) {

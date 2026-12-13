@@ -16,6 +16,10 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/snake.gif");
 const name = process.argv[3] ?? "win-tiny";
 const EVERY = Number(process.argv[4] ?? 6);
+if (!Number.isInteger(EVERY) || EVERY < 1) {
+  console.error(`demo-snake: every-Nth-step must be a whole number of 1 or more, got ${JSON.stringify(process.argv[4])}`);
+  process.exit(2);
+}
 // cases are stored gzipped; read in memory, nothing is written to games/snake/cases
 const casesDir = path.join(root, "games/snake/cases");
 const file = path.join(casesDir, name + ".json");

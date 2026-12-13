@@ -11,11 +11,14 @@ import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/blocks/driver.mjs";
 
-const pw = loadPlaywright();
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] ?? "docs/assets/blocks.gif");
 const name = process.argv[3] ?? "bot-quads-33ms";
 const EVERY = Number(process.argv[4] ?? 5);
+if (!Number.isInteger(EVERY) || EVERY < 1) {
+  console.error(`demo-blocks: every-Nth-step must be a whole number of 1 or more, got ${JSON.stringify(process.argv[4])}`);
+  process.exit(2);
+}
 // cases are stored gzipped; read in memory, nothing is written to games/blocks/cases
 const casesDir = path.join(root, "games/blocks/cases");
 const file = path.join(casesDir, name + ".json");
@@ -25,6 +28,7 @@ if (!fs.existsSync(file) && !fs.existsSync(file + ".gz")) {
   console.error(`demo-blocks: no case "${name}" in games/blocks/cases (cases: ${cases.join(", ")})`);
   process.exit(2);
 }
+const pw = loadPlaywright();
 const c = JSON.parse(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : zlib.gunzipSync(fs.readFileSync(file + ".gz")).toString("utf8"));
 const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 760));
 
