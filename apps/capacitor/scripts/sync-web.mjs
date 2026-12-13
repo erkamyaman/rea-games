@@ -33,6 +33,11 @@ export function syncWeb({ playDir = path.join(app, "..", "..", "docs", "play"), 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const files = syncWeb();
-  console.log(`www/ filled: index.html and ${files.join(", ")}`);
+  try {
+    const files = syncWeb();
+    console.log(`www/ filled: index.html and ${files.join(", ")}`);
+  } catch(e) {
+    console.error(`sync-web: ${e.message}`);
+    process.exitCode = 1;
+  }
 }
