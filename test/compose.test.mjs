@@ -106,3 +106,19 @@ test("compose.py reports empty labels.json before creating out/ or running ffmpe
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("compose.py reports a labels.json that is not valid JSON before creating out/ or running ffmpeg", { skip: !python || !ffmpeg }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-badjson-"));
+  try {
+    // what a demo script stopped while writing labels.json leaves behind
+    fs.writeFileSync(path.join(dir, "labels.json"), '[{"i": 0, "same": true},');
+    const result = spawnSync("python3", [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr.trim(), /^compose\.py: .*labels\.json is not valid JSON: Expecting value: line \d+ column \d+ \(char \d+\)$/);
+    assert.equal(result.stderr.includes("Traceback"), false);
+    assert.equal(result.stdout, "");
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

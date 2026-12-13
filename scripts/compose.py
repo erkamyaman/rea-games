@@ -21,7 +21,11 @@ except ImportError:
     sys.exit(2)
 
 with open(labels_path, encoding="utf-8") as f:
-    labels = json.load(f)
+    try:
+        labels = json.load(f)
+    except json.JSONDecodeError as e:
+        print(f"compose.py: {labels_path} is not valid JSON: {e}", file=sys.stderr)
+        sys.exit(2)
 if not labels:
     print(f"compose.py: {labels_path} has no frames", file=sys.stderr)
     sys.exit(2)
