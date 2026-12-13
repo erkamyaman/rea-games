@@ -23,7 +23,7 @@ except ImportError:
 with open(labels_path, encoding="utf-8") as f:
     try:
         labels = json.load(f)
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         print(f"compose.py: {labels_path} is not valid JSON: {e}", file=sys.stderr)
         sys.exit(2)
 if not labels:

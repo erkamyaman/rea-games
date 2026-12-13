@@ -122,3 +122,19 @@ test("compose.py reports a labels.json that is not valid JSON before creating ou
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("compose.py reports a labels.json that is not valid UTF-8 in one line", { skip: !python || !ffmpeg }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-badutf8-"));
+  try {
+    fs.writeFileSync(path.join(dir, "labels.json"), Buffer.from([0xff, 0xfe, 0x5b]));
+    const result = spawnSync("python3", [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr.trim(), /^compose\.py: .*labels\.json is not valid JSON: .*codec can't decode byte/);
+    assert.equal(result.stderr.includes("Traceback"), false);
+    assert.equal(result.stderr.trim().includes("\n"), false);
+    assert.equal(result.stdout, "");
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
