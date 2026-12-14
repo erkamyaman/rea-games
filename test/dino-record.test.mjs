@@ -178,7 +178,7 @@ test("record that fails while moving the new cases in keeps the old cases and th
     );
     fs.renameSync = real;
     assert.deepEqual(fs.readdirSync(cd).filter((f) => !f.startsWith(".")).sort(), ["a.json.gz", "b.json.gz"]);
-    const [stage] = fs.readdirSync(cd).filter((f) => f.startsWith(".record-"));
+    const [stage] = fs.readdirSync(cd).filter((f) => f.startsWith(".kept-"));
     assert.deepEqual(fs.readdirSync(path.join(cd, stage)).filter((f) => f.endsWith(".json")).sort(), ["a.json", "b.json"]);
     assert.equal(dinoRecord.loadCases(root).length, 2);
   } finally {

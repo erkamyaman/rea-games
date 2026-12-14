@@ -97,16 +97,24 @@ test("a swap that fails part way puts the old cases back and keeps the new recor
     return real(from, to);
   };
   try {
+    let err;
     await assert.rejects(
       stageCases(t.cd, async (write) => { write("a.json", "new a"); write("b.json", "new b"); }),
-      (e) => /EBUSY/.test(e.message) && /kept in .*\.record-/.test(e.message),
+      (e) => { err = e; return /EBUSY/.test(e.message) && /kept in .*\.kept-/.test(e.message); },
     );
     fs.renameSync = real;
     assert.deepEqual(t.list().filter((f) => !f.startsWith(".")), ["a.json.gz", "b.json.gz", "stale.json"]);
-    const [stage] = t.list().filter((f) => f.startsWith(".record-"));
-    assert.deepEqual(fs.readdirSync(path.join(t.cd, stage)).filter((f) => f.endsWith(".json")).sort(), ["a.json", "b.json"]);
-    assert.equal(fs.readFileSync(path.join(t.cd, stage, "b.json"), "utf8"), "new b");
+    assert.deepEqual(t.list().filter((f) => f.startsWith(".record-")), []);
     assert.equal(zlib.gunzipSync(fs.readFileSync(path.join(t.cd, "a.json.gz"))).toString(), "old a");
+    const next = child(t.cd, 'await stageCases(cd, async (write) => { write("c.json", "after"); });');
+    assert.equal(next.status, 0, next.stderr);
+    const kept = t.list().filter((f) => f.startsWith(".kept-"));
+    assert.equal(kept.length, 1);
+    const keptDir = path.join(t.cd, kept[0]);
+    assert.ok(err.message.includes(keptDir), err.message);
+    assert.deepEqual(fs.readdirSync(keptDir).filter((f) => f.endsWith(".json")).sort(), ["a.json", "b.json"]);
+    assert.equal(fs.readFileSync(path.join(keptDir, "a.json"), "utf8"), "new a");
+    assert.equal(fs.readFileSync(path.join(keptDir, "b.json"), "utf8"), "new b");
   } finally { fs.renameSync = real; done(t); }
 });
 
