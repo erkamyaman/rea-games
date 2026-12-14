@@ -94,6 +94,24 @@ test("an invalid unknown game name does not suggest rea-games new", () => {
   });
 });
 
+test("an invalid game name that suggests an existing game ends with Did you mean", () => {
+  withRoot({ "my-game": {} }, (r) => {
+    const x = r.run("verify", "my_game");
+    assert.equal(x.status, 1);
+    assert.match(x.stderr.trim(), /Did you mean my-game\?$/);
+    assert.doesNotMatch(x.stderr, /lowercase letters/);
+  });
+});
+
+test("a mixed-case name with a space suggests the existing game it names", () => {
+  withRoot({ "canvas-bird": {} }, (r) => {
+    const x = r.run("record", "Canvas Bird");
+    assert.equal(x.status, 1);
+    assert.match(x.stderr.trim(), /Did you mean canvas-bird\?$/);
+    assert.doesNotMatch(x.stderr, /lowercase letters/);
+  });
+});
+
 test("an unknown command is named on the first line of stderr and exits 2", () => {
   const r = run("frobnicate");
   assert.equal(r.status, 2);
