@@ -96,7 +96,7 @@ test("bundle --check names stale and missing pages, exits 1 and writes nothing",
     fs.rmSync(path.join(dir, "docs", "play", "2048.html"));
     const r = check(dir);
     assert.equal(r.status, 1);
-    assert.equal(r.stdout, "stale docs/play/2048.html\nstale docs/play/mines.html\nrun: node scripts/bundle.mjs to rebuild\n");
+    assert.equal(r.stdout, "missing docs/play/2048.html\nstale docs/play/mines.html\nrun: node scripts/bundle.mjs to rebuild\n");
     assert.equal(fs.readFileSync(stale, "utf8"), edited);
     assert.equal(fs.existsSync(path.join(dir, "docs", "play", "2048.html")), false);
   } finally {

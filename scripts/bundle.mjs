@@ -187,6 +187,15 @@ const USAGE = `usage: node scripts/bundle.mjs           rebuild docs/play/*.html
        node scripts/bundle.mjs --check   say which play pages are stale or have no game, write nothing
 `;
 
+function reportCheck({ failed, stale, orphans }) {
+  for (const page of stale) console.log((fs.existsSync(path.join(root, page)) ? "stale " : "missing ") + page);
+  if (stale.length) console.log("run: node scripts/bundle.mjs to rebuild");
+  for (const page of orphans) console.log("orphan " + page);
+  if (orphans.length) console.log("no game builds these pages: delete them");
+  // After an error the page it names was not checked, so the line only speaks for the others.
+  if (!stale.length && !orphans.length) console.log(failed ? "all other play pages up to date" : "all play pages up to date");
+}
+
 function main() {
   const args = process.argv.slice(2);
   const extra = args.filter((a) => !["--check", "--help", "-h"].includes(a));
@@ -200,14 +209,7 @@ function main() {
   }
   const check = args.includes("--check");
   const { failed, stale, orphans } = bundleAll(root, { check });
-  if (check) {
-    for (const page of stale) console.log("stale " + page);
-    if (stale.length) console.log("run: node scripts/bundle.mjs to rebuild");
-    for (const page of orphans) console.log("orphan " + page);
-    if (orphans.length) console.log("no game builds these pages: delete them");
-    // After an error the page it names was not checked, so the line only speaks for the others.
-    if (!stale.length && !orphans.length) console.log(failed ? "all other play pages up to date" : "all play pages up to date");
-  }
+  if (check) reportCheck({ failed, stale, orphans });
   if (failed || stale.length || orphans.length) process.exit(1);
 }
 
