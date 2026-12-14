@@ -1,0 +1,56 @@
+// Run with: npm test
+// The Snake and Rocks recorders take case names, to record only those cases. A name that is no case used to be dropped
+// without a word: nothing was recorded, the summary said "cases":0 and the exit code was 0.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { pickCases } from "../lib/stage.mjs";
+import { record as recordSnake } from "../games/snake/record.mjs";
+import { record as recordRocks } from "../games/rocks/record.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "rea-games-unknown-case-"));
+
+test("pickCases keeps every case without names, and only the named ones with names", () => {
+  const all = [{ name: "a" }, { name: "b" }, { name: "c" }];
+  assert.equal(pickCases(all, undefined), all);
+  assert.deepEqual(pickCases(all, ["c", "a"]), [{ name: "a" }, { name: "c" }]);
+});
+
+test("pickCases names every unknown case and the cases there are", () => {
+  const all = [{ name: "win-tiny" }, { name: "win-rush" }];
+  assert.throws(() => pickCases(all, ["win-tinny"]), { code: "ENOCASE", message: 'no case "win-tinny" (cases: win-tiny, win-rush)' });
+  assert.throws(() => pickCases(all, ["win-tiny", "x", "y"]), { message: 'no case "x", "y" (cases: win-tiny, win-rush)' });
+});
+
+for (const [game, record, bad] of [["snake", recordSnake, "win-tinny"], ["rocks", recordRocks, "pilot-60fs"]]) {
+  test(`${game}: record() with a name that is no case throws before recording and leaves the folder alone`, async () => {
+    const dir = tmp();
+    try {
+      await assert.rejects(record({ only: [bad], dir }), (e) => {
+        assert.equal(e.code, "ENOCASE");
+        assert.ok(e.message.startsWith(`no case "${bad}" (cases: `), e.message);
+        return true;
+      });
+      await assert.rejects(record({ only: ["no-such-case"], dir }), /no case "no-such-case" \(cases: /);
+      assert.deepEqual(fs.readdirSync(dir), []);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test(`${game}: run as a script, an unknown case is one line on stderr and a non-zero exit`, () => {
+    const before = fs.readdirSync(path.join(root, "games", game, "cases")).sort();
+    const r = spawnSync(process.execPath, [path.join(root, "games", game, "record.mjs"), bad], { encoding: "utf8" });
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(r.stdout, "");
+    const lines = r.stderr.trimEnd().split(/\r?\n/);
+    assert.equal(lines.length, 1, r.stderr);
+    assert.ok(lines[0].startsWith(`no case "${bad}" (cases: `) && lines[0].endsWith(")"), r.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(root, "games", game, "cases")).sort(), before);
+  });
+}

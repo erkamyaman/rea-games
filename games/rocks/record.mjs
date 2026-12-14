@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { mulberry32 } from "../../lib/rng.mjs";
 import { firstDiff } from "../../lib/compare.mjs";
-import { stageCases } from "../../lib/stage.mjs";
+import { pickCases, stageCases } from "../../lib/stage.mjs";
 import { openOriginal, T0 } from "./driver.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -205,7 +205,7 @@ export function buildCases() {
 }
 
 export async function record({ only, log = () => {}, dir = here } = {}) {
-  const cases = buildCases().filter((c) => !only || only.includes(c.name));
+  const cases = pickCases(buildCases(), only);
   let frames = 0, inputs = 0;
   const callers = {};
   await stageCases(path.join(dir, "cases"), async (write) => {
@@ -245,6 +245,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--visual")) process.exitCode = (await checkVisual()).bad ? 1 : 0;
   else {
     const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
-    console.log(JSON.stringify(await record({ only: only.length ? only : undefined, log: console.log })));
+    try {
+      console.log(JSON.stringify(await record({ only: only.length ? only : undefined, log: console.log })));
+    } catch (e) {
+      if (e.code !== "ENOCASE") throw e;
+      console.error(e.message);
+      process.exitCode = 1;
+    }
   }
 }
