@@ -240,10 +240,14 @@ test("comments inside a multiline import list do not break the bundled destructu
   const dir = tmpDir("rea-bundle-import-comment-");
   fs.writeFileSync(path.join(dir, "m.mjs"), "export const A = 2;\nexport const B = 3;\n");
   const htmlPath = path.join(dir, "index.html");
-  const src = `<script type="module">\nimport {\n  A, // first\n  B as beta /* second */\n} from "./m.mjs";\nwindow.sum = A + beta;\n</script>\n`;
-  const bundled = bundleHtml(src, htmlPath);
-  const js = bundled.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const ctx = { window: {} };
-  vm.runInNewContext(js, ctx);
-  assert.equal(ctx.window.sum, 5);
+  for (const src of [
+    `<script type="module">\nimport {\n  A, // first\n  B as beta /* second */\n} from "./m.mjs";\nwindow.sum = A + beta;\n</script>\n`,
+    `<script type="module">\nimport {\n  A,\n  B // last\n} from "./m.mjs";\nwindow.sum = A + B;\n</script>\n`,
+  ]) {
+    const bundled = bundleHtml(src, htmlPath);
+    const js = bundled.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const ctx = { window: {} };
+    vm.runInNewContext(js, ctx);
+    assert.equal(ctx.window.sum, 5);
+  }
 });
