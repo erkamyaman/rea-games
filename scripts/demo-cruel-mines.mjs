@@ -68,7 +68,7 @@ try {
   fs.writeFileSync(path.join(tmp, "labels.json"), JSON.stringify(labels));
   console.log(`case ${name}: steps ${first + 1} to ${last}, ${labels.length} frames, every step's full state identical ${stepsSame}/${last}`);
   console.log(`tape: the port used ${tapeUsed} random numbers up to the end of the board`);
-  const python = process.platform === "win32" ? "py" : "python3";
+  const python = process.env.PYTHON ?? (process.platform === "win32" ? "py" : "python3");
   execFileSync(python, [path.join(root, "scripts/compose.py"), tmp, out, "Original (MIT)", "Rebuild, checked by rea-games", "step"], { stdio: "inherit", env: { ...process.env, FPS: process.env.FPS ?? "6", WIDTH: process.env.WIDTH ?? "860" } });
   console.log("wrote", out);
 } finally {

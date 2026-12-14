@@ -95,6 +95,22 @@ test("every demo script serves its pages through lib/serve.mjs, not a server of 
   }
 });
 
+test("every demo script lets PYTHON pick the Python that runs compose.py", () => {
+  assert.ok(demos.length > 0);
+  for (const f of demos) {
+    const src = fs.readFileSync(path.join(root, "scripts", f), "utf8");
+    const call = src.match(/execFileSync\(([^,]+),\s*\[[^\]]*compose\.py/);
+    assert.ok(call, `${f}: expected execFileSync(..., [...compose.py...])`);
+    let expr = call[1].trim();
+    if (/^[A-Za-z_$][\w$]*$/.test(expr)) {
+      const decl = src.match(new RegExp(`(?:const|let|var)\\s+${expr}\\s*=\\s*([^;\\n]+)`));
+      assert.ok(decl, `${f}: could not find declaration for ${expr}`);
+      expr = decl[1].trim();
+    }
+    assert.match(expr, /^process\.env\.PYTHON\b/, `${f}: compose.py runner must read process.env.PYTHON first, got ${expr}`);
+  }
+});
+
 test("every demo script reads a case that is not packed yet, and removes its temp folder", () => {
   for (const f of demos) {
     const src = fs.readFileSync(path.join(root, "scripts", f), "utf8");

@@ -73,7 +73,7 @@ try {
   console.log(`case ${name}: ${STEPS} steps, ${labels.length} frames shown (every ${EVERY}th), biggest clear in one step: ${maxClear} rows`);
   console.log(`shown frames identical ${shownSame}/${labels.length}; every step's full state identical ${stepsSame}/${STEPS}`);
   console.log(`tape: original drew ${tapeOrig.length}, port used ${tapeUsed}, recording has ${c.tape.length}`);
-  execFileSync("python3", [path.join(root, "scripts/compose.py"), tmp, out, "Original Blocks (MIT)", "Rebuild, checked by rea-games", "frame"], { stdio: "inherit", env: { ...process.env, FPS: process.env.FPS ?? "14", WIDTH: process.env.WIDTH ?? "760" } });
+  execFileSync(process.env.PYTHON ?? "python3", [path.join(root, "scripts/compose.py"), tmp, out, "Original Blocks (MIT)", "Rebuild, checked by rea-games", "frame"], { stdio: "inherit", env: { ...process.env, FPS: process.env.FPS ?? "14", WIDTH: process.env.WIDTH ?? "760" } });
   console.log("wrote", out);
 } finally {
   await Promise.allSettled([browser?.close(), sPort?.close(), orig?.close()]);

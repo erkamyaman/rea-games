@@ -81,7 +81,7 @@ try {
     console.error("original and rebuild differ: not rendering");
     process.exitCode = 1;
   } else {
-    execFileSync("python3", [path.join(root, "scripts/compose.py"), tmp, out, "Original 2048 (MIT)", "Rebuild, checked by rea-games", "move"], { stdio: "inherit" });
+    execFileSync(process.env.PYTHON ?? "python3", [path.join(root, "scripts/compose.py"), tmp, out, "Original 2048 (MIT)", "Rebuild, checked by rea-games", "move"], { stdio: "inherit" });
     console.log("wrote", out);
   }
 } finally {
