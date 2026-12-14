@@ -253,6 +253,58 @@ test("the README play table case and input counts match the recordings", () => {
   }
 });
 
+test("the README verify all summary matches the recordings", () => {
+  const match = read("README.md").match(/^summary\r?\n([\s\S]*?)^```/m);
+  assert.ok(match, "README.md has no verify all summary block");
+  const actual = match[1]
+    .split(/\r?\n/)
+    .filter((l) => l.trim().length > 0)
+    .map((line) => {
+      const m = line.match(/^\s*(\S+ \/ \S+)\s+=>\s+(.+)$/);
+      assert.ok(m, `README summary line has unexpected format: ${line}`);
+      return { label: m[1], summary: m[2].trim() };
+    });
+  const games = fs
+    .readdirSync(path.join(root, "games"))
+    .filter((n) => fs.existsSync(path.join(root, "games", n, "game.json")))
+    .sort();
+  const expected = [];
+  for (const game of games) {
+    const cases = loadCases(path.join(root, "games", game));
+    let inputs = 0;
+    let states = 0;
+    for (const c of cases) {
+      const data = JSON.parse(c.raw);
+      inputs += data.inputs.length;
+      states += (c.trace ?? data.trace).length;
+    }
+    const summary = `${cases.length}/${cases.length} cases identical, ${inputs} inputs, ${states} recorded states`;
+    const meta = gameJson(game);
+    for (const port of Object.keys(meta.ports)) {
+      expected.push({ label: `${game} / ${port}`, game, summary });
+    }
+  }
+  const actualLabels = actual.map((r) => r.label);
+  const expectedLabels = expected.map((r) => r.label);
+  const missing = expectedLabels.filter((l) => !actualLabels.includes(l));
+  const extra = actualLabels.filter((l) => !expectedLabels.includes(l));
+  assert.deepEqual(missing, [], `README summary missing: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `README summary has extra lines: ${extra.join(", ")}`);
+  assert.deepEqual(
+    actualLabels,
+    expectedLabels,
+    `README summary order mismatch: got [${actualLabels.join(", ")}], expected [${expectedLabels.join(", ")}]`,
+  );
+  for (let i = 0; i < expected.length; i++) {
+    const { label, game, summary } = expected[i];
+    assert.equal(
+      actual[i].summary,
+      summary,
+      `${label}: README says ${actual[i].summary}; games/${game}/cases has ${summary}`,
+    );
+  }
+});
+
 test("bug report template asks for verify's => line", () => {
   const template = read(".github/ISSUE_TEMPLATE/bug.md");
   const verifyLine = template.split("\n").find((l) => l.includes("bin/rea-games.mjs verify"));
