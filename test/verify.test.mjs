@@ -275,8 +275,8 @@ test("invalid port output is named clearly and does not stop the next game", () 
       'port output has no "trace" array',
       'port output has no "tapeUsed" number',
       'port output has no "trace" array',
-      'port output has no "tapeUsed" number',
-      'port output has no "tapeUsed" number',
+      'port output has "tapeUsed": -1, not a whole number of 0 or more',
+      'port output has "tapeUsed": 1.5, not a whole number of 0 or more',
       undefined,
     ]);
     assert.deepEqual([results.at(-1).passed, results.at(-1).cases], [1, 1]);
