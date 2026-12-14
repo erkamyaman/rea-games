@@ -74,6 +74,24 @@ test("a missing play page stops the sync and says how to build it", () => {
   }
 });
 
+test("a missing games placeholder stops the sync without clearing outDir", () => {
+  const out = tmp();
+  const src = tmp();
+  try {
+    const sentinel = path.join(out, "keep.txt");
+    fs.writeFileSync(sentinel, "keep");
+    fs.writeFileSync(path.join(src, "index.html"), "<!doctype html><html><body></body></html>");
+    assert.throws(
+      () => syncWeb({ srcDir: src, outDir: out }),
+      { message: "src/index.html has no <!-- games --> line for the game links" },
+    );
+    assert.equal(fs.readFileSync(sentinel, "utf8"), "keep");
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+    fs.rmSync(src, { recursive: true, force: true });
+  }
+});
+
 test("running sync-web.mjs as a script prints one error line with no stack trace", () => {
   const dir = tmp();
   try {

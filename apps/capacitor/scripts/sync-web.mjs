@@ -22,12 +22,16 @@ export function syncWeb({ playDir = path.join(app, "..", "..", "docs", "play"), 
       throw new Error(`docs/play/${g.id}.html is missing: run node scripts/bundle.mjs in the repository root first`);
     }
   }
+  const template = fs.readFileSync(path.join(srcDir, "index.html"), "utf8");
+  if (!template.includes("<!-- games -->")) {
+    throw new Error("src/index.html has no <!-- games --> line for the game links");
+  }
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(outDir, "play"), { recursive: true });
   for (const g of GAMES) fs.copyFileSync(path.join(playDir, `${g.id}.html`), path.join(outDir, "play", `${g.id}.html`));
   // the start page lists GAMES, so a game is added in one place
   const cards = GAMES.map((g) => `      <a class="game" href="play/${g.id}.html"><b>${g.title}</b><span>${g.blurb}</span></a>`).join("\n");
-  const page = fs.readFileSync(path.join(srcDir, "index.html"), "utf8").replace("<!-- games -->", cards);
+  const page = template.replace("<!-- games -->", cards);
   fs.writeFileSync(path.join(outDir, "index.html"), page);
   return GAMES.map((g) => `play/${g.id}.html`);
 }
