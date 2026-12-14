@@ -268,3 +268,5 @@ run did not show it, and a smoke test that calls `_unhandled_input` directly can
 reads clicks in `_unhandled_input`, and send the smoke test's events with `root.push_input` under a display (`xvfb-run`).
 
 **A script that needs an outside tool checks for it before the work, not at the end.** `scripts/compose.py` ran `ffmpeg` after drawing every frame, so a machine without it ended in a traceback with the GIF work already done, and a missing Pillow ended in a traceback at import. Check each tool up front (`shutil.which("ffmpeg")`, a guarded import) and exit 2 with one line that says what to install.
+
+**Name the failed pass.** An invalid frame rate stops `ffmpeg` while making the palette. An unsupported output format fails later, while writing the GIF. Keep the tool's diagnostic on stderr and report the pass and exit code once so the useful error stays visible.

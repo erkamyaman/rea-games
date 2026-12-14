@@ -19,6 +19,11 @@ if (!Number.isInteger(EVERY) || EVERY < 1) {
   console.error(`demo-canvas-bird: every-Nth-step must be a whole number of 1 or more, got ${JSON.stringify(process.argv[4])}`);
   process.exit(2);
 }
+const requestedSteps = Number(process.argv[5] ?? 1140);
+if (!Number.isInteger(requestedSteps) || requestedSteps < 1) {
+  console.error(`demo-canvas-bird: steps must be a whole number of 1 or more, got ${JSON.stringify(process.argv[5])}`);
+  process.exit(2);
+}
 const casesDir = path.join(root, "games/canvas-bird/cases");
 const caseFile = path.join(casesDir, name + ".json");
 if (!fs.existsSync(caseFile) && !fs.existsSync(caseFile + ".gz")) {
@@ -28,7 +33,7 @@ if (!fs.existsSync(caseFile) && !fs.existsSync(caseFile + ".gz")) {
 }
 const { chromium } = loadPlaywright();
 const c = JSON.parse(fs.existsSync(caseFile) ? fs.readFileSync(caseFile, "utf8") : zlib.gunzipSync(fs.readFileSync(caseFile + ".gz")).toString("utf8"));
-const STEPS = Math.min(c.inputs.length, Number(process.argv[5] ?? 1140));
+const STEPS = Math.min(c.inputs.length, requestedSteps);
 
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rea-bird-"));

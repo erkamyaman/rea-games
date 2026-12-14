@@ -37,6 +37,30 @@ test("compose.py leaves only this run's frames in out/", { skip: !python || !ffm
   }
 });
 
+test("compose.py reports which ffmpeg pass failed and keeps its diagnostic", { skip: !python || !ffmpeg }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-ffmpeg-"));
+  try {
+    const frame = "from PIL import Image\nfor s in 'lr': Image.new('RGB', (40, 30)).save(s + '0000.png')";
+    assert.equal(spawnSync("python3", ["-c", frame], { cwd: dir }).status, 0);
+    fs.writeFileSync(path.join(dir, "labels.json"), JSON.stringify([{ i: 0, same: true }]));
+    // Bad frame rate fails the palette pass. An unknown output format fails only the second pass.
+    for (const [fps, output, stage] of [["abc", "out.gif", "palette"], ["8", "out.invalid", "GIF"]]) {
+      const r = spawnSync("python3", [script, dir, path.join(dir, output), "A", "B", "step"], {
+        encoding: "utf8", env: { ...process.env, FPS: fps, WIDTH: "100" },
+      });
+      assert.equal(r.status, 1, r.stderr);
+      assert.equal(r.stdout, "");
+      assert.doesNotMatch(r.stderr, /Traceback/);
+      const lines = r.stderr.trim().split(/\r?\n/);
+      assert.ok(lines.length > 1, r.stderr);
+      assert.equal(lines.filter(line => line.startsWith("compose.py:")).length, 1);
+      assert.match(lines.at(-1), new RegExp("^compose\\.py: ffmpeg failed \\(exit -?\\d+\\) making the " + stage + "$"));
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("compose.py reports missing arguments before importing Pillow", { skip: spawnSync("python3", ["--version"]).status !== 0 }, () => {
   const result = spawnSync("python3", ["-S", script], { encoding: "utf8" });
   assert.equal(result.status, 2);
@@ -118,6 +142,34 @@ test("compose.py reports a labels.json that is not valid JSON before creating ou
     assert.equal(result.stderr.includes("Traceback"), false);
     assert.equal(result.stdout, "");
     assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("compose.py checks both sides of every frame before touching out/", { skip: !python || !ffmpeg }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-missing-frame-"));
+  try {
+    const png = spawnSync("python3", ["-c", "import sys; from PIL import Image; Image.new('RGB', (40, 30)).save(sys.stdout.buffer, 'PNG')"]);
+    assert.equal(png.status, 0, png.stderr.toString());
+    for (const side of ["l", "r"]) fs.writeFileSync(path.join(dir, side + "0000.png"), png.stdout);
+    fs.writeFileSync(path.join(dir, "labels.json"), JSON.stringify([{ i: 0, same: true }, { i: 1, same: true }]));
+    for (const side of ["l", "r"]) {
+      const missing = path.join(dir, side + "0001.png");
+      const result = spawnSync("python3", [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+      assert.equal(result.status, 2, result.stderr);
+      assert.equal(result.stderr.trim(), `compose.py: ${missing} not found (labels.json names frame 1)`);
+      assert.equal(result.stdout, "");
+      const out = path.join(dir, "out");
+      if (side === "l") {
+        assert.equal(fs.existsSync(out), false);
+        fs.mkdirSync(out);
+        fs.writeFileSync(path.join(out, "f0000.png"), "previous run");
+      } else {
+        assert.equal(fs.readFileSync(path.join(out, "f0000.png"), "utf8"), "previous run");
+      }
+      fs.writeFileSync(missing, png.stdout);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
