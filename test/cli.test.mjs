@@ -85,6 +85,21 @@ test("an unknown game name gets a readable error, not ENOENT", () => {
   });
 });
 
+test("an empty game name is an unknown game, not all, for verify and pack", () => {
+  withRoot(two, (r) => {
+    const before = r.files("bbb");
+    for (const cmd of ["verify", "pack"]) {
+      const x = r.run(cmd, "");
+      assert.equal(x.status, 1, cmd);
+      assert.equal(x.stdout, "", cmd);
+      assert.equal(x.stderr.trim(), `no game "" (games: ${names(two)}). Game names are lowercase letters, digits and dashes.`, cmd);
+    }
+    assert.deepEqual(r.files("bbb"), before);
+    assert.equal(fs.readFileSync(path.join(r.cases("bbb"), "one.json"), "utf8"), CASE);
+    assert.equal(r.run("pack").status, 0);
+  });
+});
+
 test("an invalid unknown game name does not suggest rea-games new", () => {
   withRoot(two, (r) => {
     const x = r.run("verify", "my_game");

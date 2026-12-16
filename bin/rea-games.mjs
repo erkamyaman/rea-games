@@ -142,7 +142,7 @@ async function main() {
       return;
     }
     let hadError = false;
-    for (const g of rest[0] === "all" || !rest[0] ? listGames(root) : [rest[0]]) {
+    for (const g of rest.length === 0 || rest[0] === "all" ? listGames(root) : [rest[0]]) {
       try {
         console.log(packLine(g, packCases(root, g)));
       } catch (e) {
@@ -175,7 +175,7 @@ async function main() {
       process.exitCode = 2;
       return;
     }
-    const game = positional[0] || "all";
+    const game = positional.length === 0 ? "all" : positional[0];
     if (portMissing) {
       let detail = "";
       if (game === "all") {
