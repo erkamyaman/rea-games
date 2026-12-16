@@ -119,6 +119,38 @@ test("a failed .kept rename reports the actual stage and preserves the swap erro
   } finally { fs.renameSync = real; done(t); }
 });
 
+test("a failed restore preserves the swap error and leaves a recoverable stage", async () => {
+  const t = tempCases({ "a.json": "old a", "b.json": "old b" });
+  const real = fs.renameSync;
+  const locked = new Error("EBUSY: file is locked");
+  fs.renameSync = (from, to) => {
+    if (path.basename(path.dirname(from)) === ".old") throw new Error("EPERM: rename denied");
+    if (to === path.join(t.cd, "b.json") && path.basename(path.dirname(from)).startsWith(".record-")) throw locked;
+    return real(from, to);
+  };
+  try {
+    await assert.rejects(
+      stageCases(t.cd, async (write) => { write("a.json", "new a"); write("b.json", "new b"); }),
+      (err) => {
+        assert.equal(err.cause, locked);
+        assert.match(err.message, /^EBUSY: file is locked/);
+        assert.match(err.message, /old cases could not all be put back/);
+        assert.match(err.message, /EPERM: rename denied$/);
+        const stage = t.list().find((name) => name.startsWith(".record-"));
+        assert.ok(stage && err.message.includes(path.join(t.cd, stage)), err.message);
+        assert.equal(t.list().some((name) => name.startsWith(".kept-")), false);
+        assert.equal(t.read(path.join(stage, ".old", "a.json")), "old a");
+        assert.equal(t.read(path.join(stage, ".old", "b.json")), "old b");
+        assert.equal(t.read(path.join(stage, "a.json")), "new a");
+        assert.equal(t.read(path.join(stage, "b.json")), "new b");
+        const commit = JSON.parse(t.read(path.join(stage, ".commit")));
+        assert.deepEqual([...commit.old].sort(), ["a.json", "b.json"]);
+        return true;
+      },
+    );
+  } finally { fs.renameSync = real; done(t); }
+});
+
 test("a swap that fails part way puts the old cases back and keeps the new recording", async () => {
   const t = tempCases({ "a.json.gz": "old a", "b.json.gz": "old b", "stale.json": "old stale" });
   const real = fs.renameSync;
