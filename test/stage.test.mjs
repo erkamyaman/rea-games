@@ -273,6 +273,39 @@ test("a killed recording that had finished its swap is only cleaned up, never un
   } finally { done(t); }
 });
 
+test("a stage that cannot be removed after its swap finished is named, and the new cases stay", async () => {
+  const t = tempCases({ "a.json": "old a" });
+  const real = fs.rmSync;
+  const busy = new Error("EBUSY: resource busy or locked, rmdir");
+  fs.rmSync = (p, o) => {
+    if (fs.existsSync(path.join(p, ".done"))) throw busy;
+    return real(p, o);
+  };
+  try {
+    await assert.rejects(
+      stageCases(t.cd, async (write) => { write("a.json", "new a"); }),
+      (err) => {
+        assert.equal(err.cause, busy);
+        assert.match(err.message, /^EBUSY: resource busy or locked, rmdir/);
+        assert.match(err.message, /the new cases are in place/);
+        assert.match(err.message, /the next record removes it/);
+        const stage = t.list().find((f) => f.startsWith(".record-"));
+        assert.ok(stage, t.list().join(", "));
+        assert.ok(err.message.includes(path.join(t.cd, stage)), err.message);
+        return true;
+      },
+    );
+    assert.equal(t.read("a.json"), "new a");
+    const stage = t.list().find((f) => f.startsWith(".record-"));
+    assert.ok(fs.existsSync(path.join(t.cd, stage, ".done")));
+    fs.rmSync = real;
+    fs.writeFileSync(path.join(t.cd, stage, ".pid"), String(spawnSync(process.execPath, ["-e", ""]).pid ?? 0));
+    sweepStages(t.cd);
+    assert.deepEqual(t.list(), ["a.json"]);
+    assert.equal(t.read("a.json"), "new a");
+  } finally { fs.rmSync = real; done(t); }
+});
+
 test("a stage of a recording that is still running is not swept", async () => {
   const t = tempCases({ "a.json": "old a" });
   try {
