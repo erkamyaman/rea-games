@@ -9,7 +9,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mulberry32 } from "../../lib/rng.mjs";
-import { stageCases } from "../../lib/stage.mjs";
+import { pickCases, stageCases } from "../../lib/stage.mjs";
 import { openOriginal, readLevels, T0 } from "./driver.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -216,8 +216,8 @@ export function buildCases() {
 }
 
 export async function record({ only, log = () => {}, dir = here } = {}) {
+  const cases = pickCases(buildCases(), only);
   const levels = await readLevels();
-  const cases = buildCases().filter((c) => !only || only.includes(c.name));
   let frames = 0, inputs = 0;
   const total = { levels: {} };
   await stageCases(path.join(dir, "cases"), async (write) => {
