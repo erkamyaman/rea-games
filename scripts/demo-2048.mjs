@@ -5,12 +5,14 @@ import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { checkDemoArgs } from "../lib/demo-args.mjs";
 import { loadPlaywright } from "../lib/playwright.mjs";
 import { mulberry32 } from "../lib/rng.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { Game2048 } from "../games/2048/ports/web/game2048.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+checkDemoArgs(import.meta.url);
 const out = path.resolve(process.argv[2] ?? "docs/assets/2048.gif");
 const MOVES = Number(process.argv[3] ?? 140);
 if (!Number.isInteger(MOVES) || MOVES < 1) {

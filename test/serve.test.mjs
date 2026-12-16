@@ -264,3 +264,33 @@ test("demo-cruel-mines rejects an out-of-range or invalid board before starting 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("demo scripts print usage for --help and -h, and refuse an unknown option, before loading Playwright", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-demo-help-"));
+  try {
+    const mark = path.join(dir, "loaded");
+    const pw = path.join(dir, "pw");
+    fs.mkdirSync(pw);
+    fs.writeFileSync(path.join(pw, "package.json"), '{"type":"commonjs"}');
+    fs.writeFileSync(path.join(pw, "index.js"), 'require("fs").writeFileSync(process.env.FAKE_PW_MARK, "");');
+    const env = { ...process.env, PLAYWRIGHT_PATH: pw, FAKE_PW_MARK: mark };
+    delete env.NODE_PATH;
+    for (const f of demos) {
+      const run = (arg) => spawnSync(process.execPath, [path.join(root, "scripts", f), arg], { cwd: dir, env, encoding: "utf8" });
+      for (const flag of ["--help", "-h"]) {
+        const r = run(flag);
+        assert.equal(r.status, 0, `${f} ${flag}: ${r.stderr}`);
+        assert.match(r.stdout, new RegExp(`^Usage: node scripts/${f.replace(".", "\\.")} `));
+        assert.equal(r.stderr, "");
+      }
+      const r = run("--nope");
+      assert.equal(r.status, 2, `${f} --nope`);
+      assert.match(r.stderr, new RegExp(`^${f.replace(".mjs", "")}: unknown option "--nope"`));
+      assert.equal(r.stdout, "");
+      assert.equal(fs.existsSync(mark), false, `${f} must not load Playwright`);
+      assert.deepEqual(fs.readdirSync(dir).sort(), ["pw"], `${f} must not write a file named after the option`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

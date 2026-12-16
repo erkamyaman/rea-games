@@ -8,11 +8,13 @@ import os from "node:os";
 import zlib from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { checkDemoArgs } from "../lib/demo-args.mjs";
 import { loadPlaywright } from "../lib/playwright.mjs";
 import { serveDir } from "../lib/serve.mjs";
 import { openOriginal } from "../games/snake/driver.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+checkDemoArgs(import.meta.url);
 const out = path.resolve(process.argv[2] ?? "docs/assets/snake.gif");
 const name = process.argv[3] ?? "win-tiny";
 const EVERY = Number(process.argv[4] ?? 6);
