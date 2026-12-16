@@ -147,6 +147,31 @@ test("compose.py reports a labels.json that is not valid JSON before creating ou
   }
 });
 
+test("compose.py reports a labels.json whose entries are not frames in one line", { skip: !python || !ffmpeg }, () => {
+  const cases = [
+    ['{"a":1}', /is not a list of frames$/],
+    ["[1]", /entry 0 is not a frame/],
+    ['[{"x":1}]', /entry 0 is not a frame/],
+    ['[{"i":"3","same":true}]', /entry 0 is not a frame/],
+    ['[{"i":true,"same":true}]', /entry 0 is not a frame/],
+    ['[{"i":0,"same":true},{"i":1}]', /entry 1 is not a frame/],
+    ['[{"i":0,"same":true},{"i":0,"same":true}]', /entry 1 repeats frame 0$/],
+  ];
+  for (const [json, expected] of cases) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-shape-"));
+    try {
+      fs.writeFileSync(path.join(dir, "labels.json"), json);
+      const result = spawnSync("python3", [script, dir, path.join(dir, "a.gif"), "A", "B", "step"], { encoding: "utf8" });
+      assert.equal(result.status, 2, `${json}: ${result.stderr}`);
+      assert.match(result.stderr.trim(), expected, json);
+      assert.equal(result.stderr.includes("Traceback"), false, json);
+      assert.equal(fs.existsSync(path.join(dir, "out")), false, json);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test("compose.py checks both sides of every frame before touching out/", { skip: !python || !ffmpeg }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-missing-frame-"));
   try {

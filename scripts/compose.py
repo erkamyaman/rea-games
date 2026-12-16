@@ -29,6 +29,18 @@ with open(labels_path, encoding="utf-8") as f:
 if not labels:
     print(f"compose.py: {labels_path} has no frames", file=sys.stderr)
     sys.exit(2)
+if not isinstance(labels, list):
+    print(f"compose.py: {labels_path} is not a list of frames", file=sys.stderr)
+    sys.exit(2)
+seen = set()
+for n, label in enumerate(labels):
+    if not isinstance(label, dict) or type(label.get("i")) is not int or label["i"] < 0 or "same" not in label:
+        print(f"compose.py: {labels_path} entry {n} is not a frame (needs an integer \"i\" of 0 or more and a \"same\")", file=sys.stderr)
+        sys.exit(2)
+    if label["i"] in seen:  # the second one would overwrite the first caption and ffmpeg's f%04d sequence would come up short
+        print(f"compose.py: {labels_path} entry {n} repeats frame {label['i']}", file=sys.stderr)
+        sys.exit(2)
+    seen.add(label["i"])
 # Check the entire input before clearing frames from a previous run.
 for label in labels:
     i = label["i"]
