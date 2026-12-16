@@ -274,3 +274,4 @@ reads clicks in `_unhandled_input`, and send the smoke test's events with `root.
 **Name the failed pass.** An invalid frame rate stops `ffmpeg` while making the palette. An unsupported output format fails later, while writing the GIF. Keep the tool's diagnostic on stderr and report the pass and exit code once so the useful error stays visible.
 
 **A case name that matches nothing recorded nothing and exited 0.** The Snake and Rocks recorders kept the cases whose name was in the list, so a typo like `win-tinny` for `win-tiny` left no case: the summary said `"cases":0` and the run looked like it worked. Pick the cases with `pickCases` from `lib/stage.mjs`: an unknown name throws `no case "..." (cases: ...)` before anything is recorded, and the script prints that one line and exits 1.
+Omit `only` to record all cases; an explicit empty list is also an error, not a successful run with zero recordings.

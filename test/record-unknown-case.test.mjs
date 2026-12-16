@@ -1,5 +1,5 @@
 // Run with: npm test
-// Recorders accept case names through record({ only }). Unknown names must fail before recording. Only Snake and Rocks
+// Recorders accept case names through record({ only }). Empty and unknown selections must fail before recording. Only Snake and Rocks
 // also accept case names when run directly as scripts.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +33,11 @@ test("pickCases names every unknown case and the cases there are", () => {
   assert.throws(() => pickCases(all, ["win-tiny", "x", "y"]), { message: 'no case "x", "y" (cases: win-tiny, win-rush)' });
 });
 
+test("pickCases rejects an explicitly empty list instead of silently picking nothing", () => {
+  const all = [{ name: "a" }, { name: "b" }];
+  assert.throws(() => pickCases(all, []), { code: "ENOCASE", message: "no cases requested (cases: a, b)" });
+});
+
 const scriptRecorders = [["snake", recordSnake, "win-tinny"], ["rocks", recordRocks, "pilot-60fs"]];
 const recorders = [
   ...scriptRecorders,
@@ -45,6 +50,16 @@ const recorders = [
 ];
 
 for (const [game, record, bad] of recorders) {
+  test(`${game}: record() with an empty case list rejects before creating a cases folder`, async () => {
+    const dir = tmp();
+    try {
+      await assert.rejects(record({ only: [], dir }), { code: "ENOCASE", message: /^no cases requested \(cases: / });
+      assert.deepEqual(fs.readdirSync(dir), []);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test(`${game}: record() with a name that is no case throws before recording and leaves the folder alone`, async () => {
     const dir = tmp();
     try {
