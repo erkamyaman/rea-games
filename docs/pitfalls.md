@@ -252,6 +252,7 @@ left fewer cases in `cases/` with the old ones hidden in the stage, which `verif
 marker under a temporary name and rename it, keep the last rename inside the rollback, and make `caseFiles` and `packCases`
 refuse a folder that holds a `.record-*/.commit`.
 If `restore` itself fails, keep `.commit` in the `.record-*` stage so a later run can still finish recovery and readers refuse the partial folder instead of treating it as complete.
+That holds for both callers of `restore`: a failed undo in `sweepStages` must say which earlier stage it was undoing and keep the stage, not surface a bare rename error.
 
 **`pointerdown` is also the start of a drag.** The bricks page tapped Space on every press of the court, so dragging the paddle
 during "ready... set..." launched the ball. Launch on `pointerup` when the pointer did not move since `pointerdown`, and let
