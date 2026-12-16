@@ -77,8 +77,12 @@ test("close() stops the server even with a connection left open", async () => {
   const t = tree();
   const s = await serveDir(t.dir);
   const idle = net.connect(s.port, "127.0.0.1");
+  // closeAllConnections() destroys the server side, which macOS can report to this client as ECONNRESET
+  idle.on("error", () => {});
   await new Promise((r) => idle.once("connect", r));
+  const closed = new Promise((r) => idle.once("close", r));
   await s.close();
+  await closed;
   await assert.rejects(new Promise((resolve, reject) => { const c = net.connect(s.port, "127.0.0.1", () => { c.destroy(); resolve(); }); c.on("error", reject); }), /ECONNREFUSED/);
   idle.destroy();
   fs.rmSync(t.top, { recursive: true, force: true });
