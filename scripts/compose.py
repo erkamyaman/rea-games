@@ -41,6 +41,10 @@ for n, label in enumerate(labels):
         print(f"compose.py: {labels_path} entry {n} repeats frame {label['i']}", file=sys.stderr)
         sys.exit(2)
     seen.add(label["i"])
+missing = next((k for k in range(len(labels)) if k not in seen), None)
+if missing is not None:  # ffmpeg stops reading the f%04d sequence at the first gap and drops every later frame
+    print(f"compose.py: {labels_path} frame numbers must run 0 to {len(labels) - 1} with no gaps, missing frame {missing}", file=sys.stderr)
+    sys.exit(2)
 # Check the entire input before clearing frames from a previous run.
 for label in labels:
     i = label["i"]

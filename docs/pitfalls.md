@@ -275,3 +275,5 @@ reads clicks in `_unhandled_input`, and send the smoke test's events with `root.
 
 **A case name that matches nothing recorded nothing and exited 0.** The Snake and Rocks recorders kept the cases whose name was in the list, so a typo like `win-tinny` for `win-tiny` left no case: the summary said `"cases":0` and the run looked like it worked. Pick the cases with `pickCases` from `lib/stage.mjs`: an unknown name throws `no case "..." (cases: ...)` before anything is recorded, and the script prints that one line and exits 1.
 Omit `only` to record all cases; an explicit empty list is also an error, not a successful run with zero recordings.
+
+**A labels.json that skips a frame number lost every frame after the gap.** `scripts/compose.py` hands ffmpeg the `f%04d.png` sequence, and ffmpeg stops at the first missing number without an error, so `i` values 0, 1, 3 made a GIF of two frames and exit 0. The frame numbers must run 0 to N-1; compose.py names the lowest missing one and exits 2 before drawing anything.

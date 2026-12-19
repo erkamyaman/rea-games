@@ -156,6 +156,8 @@ test("compose.py reports a labels.json whose entries are not frames in one line"
     ['[{"i":true,"same":true}]', /entry 0 is not a frame/],
     ['[{"i":0,"same":true},{"i":1}]', /entry 1 is not a frame/],
     ['[{"i":0,"same":true},{"i":0,"same":true}]', /entry 1 repeats frame 0$/],
+    ['[{"i":0,"same":true},{"i":2,"same":true}]', /missing frame 1$/],
+    ['[{"i":1,"same":true}]', /0 to 0 with no gaps, missing frame 0$/],
   ];
   for (const [json, expected] of cases) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-compose-shape-"));
