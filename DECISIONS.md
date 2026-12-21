@@ -28,7 +28,7 @@ That makes Rust, GDScript run headless, C# and a browser port all checkable by t
 
 **Node for the tool, no dependencies.** The CLI and recorders are plain Node 22 with no npm packages (Playwright is used
 for the browser games and is already on most machines that develop for the web). Contributors who build engine ports do
-not need a Rust or Node expertise to run `verify`.
+not need Rust or Node expertise to run `verify`.
 
 **Web first, then engines.** A browser port is playable from a link, which is what people share, and it is the cheapest to
 verify. Rust (Bevy-ready logic) now ships for 2048, Dino, Canvas Bird and Blocks as proof that the protocol is engine-neutral, and Godot ports are verified for 2048, Dino, Canvas Bird, Blocks and Mines. Unity ports are
