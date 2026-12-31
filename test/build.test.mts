@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSandboxExecutor, runReaBuild, DEFAULT_MODEL, DEFAULT_MAX_TOKENS } from "../lib/build.mjs";
+import { createSandboxExecutor, runReaBuild, DEFAULT_MAX_TOKENS } from "../lib/build.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -97,7 +97,6 @@ test("runReaBuild dry-run validates setup without requiring an API key", async (
     });
     assert.equal(res.dryRun, true);
     assert.equal(res.turns, 0);
-    assert.equal(res.model, DEFAULT_MODEL);
     assert.match(res.summary, new RegExp(`max_tokens=${DEFAULT_MAX_TOKENS}`));
     assert.equal(logs.length, 1);
   } finally {
@@ -214,7 +213,8 @@ test("CLI rea-games build handles usage, validation, and --dry-run on a shipped 
   assert.equal(badOpt.status, 2);
   assert.match(badOpt.stderr, /unknown option "--bogus"/);
 
-  const dry = run("build", "2048", "--port", "web", "--model", "re", "--dry-run");
+  const dry = run("build", "2048", "--port", "web", "--model", "my-model", "--base-url", "http://localhost:11434/v1", "--dry-run");
   assert.equal(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /dry-run: game=2048 port=web/);
+  assert.match(dry.stdout, /model=my-model/);
 });

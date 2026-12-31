@@ -33,14 +33,16 @@ In a source checkout, run `npm ci` to compile the TypeScript modules and `npm ru
    after one input or frame. Read it from the live game, or, when the state is private, from what it draws.
    Cover: every kind of enemy/obstacle/item, win, lose, restart, the edges (empty, full, maximum speed), odd frame
    times, and at least one saved state that is one step from each ending. Look at what the cases really contain.
-4. **Write `GAME.md`** from the recording, following the format in [`docs/game-md.md`](../../docs/game-md.md): constants, the order of operations inside one step, formulas, quirks
-   (including bugs the original has: keep them, the port must match), and what is **not** modelled and why that
-   cannot change the trace.
+4. **Inspect & write `GAME.md`** from the recording: run `rea-games inspect <game>` to extract the recorded state
+   schema, observed min/max field bounds, input alphabet, RNG tape profile, and original RNG/timer hotspots, then write
+   `GAME.md` following [`docs/game-md.md`](../../docs/game-md.md): constants, the order of operations inside one step,
+   formulas, quirks (including bugs the original has: keep them, the port must match), and what is **not** modelled and
+   why that cannot change the trace.
 5. **Write the port** as pure logic: no DOM, no clock, an injected `rng`. A runner reads a case without `trace` on stdin and prints
    `{trace, tapeUsed}`. Do not translate the original line by line; write from `GAME.md`, then check.
-   You can also drive an OpenAI-compatible reasoning model (such as `re`) through steps 4–6 automatically with
-   `rea-games build <game> --port <name> --model re` (use `--dry-run` first to validate setup; set `REEF_API_KEY` or
-   `OPENAI_API_KEY` in the environment).
+   You can also drive any OpenAI-compatible model you choose through steps 4–7 automatically with
+   `rea-games build <game> --port <name> --model <id> --base-url <url> --mutate` (use `--dry-run` first to validate
+   setup; set `REA_API_KEY` or `OPENAI_API_KEY` in the environment).
 6. **Verify**: `rea-games verify <game> --port <name>`. The first difference is printed with its path
    (`trace[412].tRex.yPos: 46 != 45.5`). Fix the port, not the case. Use the number, not a guess.
 7. **Break it on purpose** in at least three ways (change a constant, an offset, an off-by-one) and see `verify` fail

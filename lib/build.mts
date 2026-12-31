@@ -1,12 +1,12 @@
-// `rea-games build <game>`: drive an OpenAI-compatible reasoning model (such as `re`)
-// through the clean-room reverse-engineering loop: inspect original + cases -> write GAME.md
+// `rea-games build <game>`: drive any OpenAI-compatible reasoning/coding model through
+// the clean-room reverse-engineering loop: inspect dossier + original -> write GAME.md
 // and port -> run `verify` -> iterate on first diff until every recorded case is identical.
 import fs from "node:fs";
 import path from "node:path";
 import { loadGame, caseFiles, verifyGames } from "./verify.mjs";
 import { runMutate } from "./mutate.mjs";
+import { inspectGame, formatInspectReport } from "./inspect.mjs";
 
-export const DEFAULT_MODEL = "re";
 export const DEFAULT_MAX_TURNS = 24;
 export const DEFAULT_MAX_TOKENS = 16384;
 export const MAX_READ_CHARS = 28000;
@@ -54,6 +54,14 @@ export interface BuildResult {
 }
 
 export const BUILD_TOOLS = [
+  {
+    type: "function" as const,
+    function: {
+      name: "inspect_game",
+      description: "Return the structured reverse-engineering dossier (state schema & bounds, input alphabet, RNG tape telemetry, and original RNG/timer hotspots).",
+      parameters: { type: "object", properties: {} },
+    },
+  },
   {
     type: "function" as const,
     function: {
@@ -142,6 +150,14 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
   ]);
 
   return function execTool(name: string, rawArgs: Record<string, unknown>): { output: string; verified: boolean } {
+    if (name === "inspect_game") {
+      try {
+        return { output: formatInspectReport(inspectGame(resolvedRoot, game)), verified: false };
+      } catch (e) {
+        return { output: `Error: ${(e as Error).message}`, verified: false };
+      }
+    }
+
     if (name === "list_files") {
       const rel = String(rawArgs.dir ?? "");
       const target = path.resolve(resolvedRoot, rel);
@@ -212,11 +228,12 @@ export function buildSystemPrompt(game: string, port: string): string {
     `Target game: "${game}", target port: "${port}".`,
     ``,
     `Your mission:`,
-    `1. Inspect originals/${game} (if present), games/${game}/record.mjs, games/${game}/game.json, and docs/game-md.md.`,
-    `2. Write a complete behavior specification in games/${game}/GAME.md covering constants, RNG tape order, step order of operations, quirks, and coverage.`,
-    `3. Write a clean-room, deterministic "${port}" port under games/${game}/ports/${port}/ matching the exact trace schema and RNG tape consumption.`,
-    `4. Call run_verify() to check every recorded case. When a diff appears, use the exact step index and field path to fix the port (never loosen comparisons or edit cases).`,
-    `5. Stop once run_verify() reports verified=true (all recorded cases identical).`,
+    `1. Call inspect_game() to get the recorded state schema, field bounds, input alphabet, RNG tape profile, and original source hotspots.`,
+    `2. Inspect originals/${game} (if present), games/${game}/record.mjs, games/${game}/game.json, and docs/game-md.md.`,
+    `3. Write a complete behavior specification in games/${game}/GAME.md covering constants, RNG tape order, step order of operations, quirks, and coverage.`,
+    `4. Write a clean-room, deterministic "${port}" port under games/${game}/ports/${port}/ matching the exact trace schema and RNG tape consumption.`,
+    `5. Call run_verify() to check every recorded case. When a diff appears, use the exact step index and field path to fix the port (never loosen comparisons or edit cases).`,
+    `6. Stop once run_verify() reports verified=true (all recorded cases identical).`,
   ].join("\n");
 }
 
@@ -228,7 +245,7 @@ function normalizeEndpoint(baseUrl: string): string {
 export async function runReaBuild(opts: BuildOptions): Promise<BuildResult> {
   const log = opts.log ?? console.log;
   const port = opts.port ?? "web";
-  const model = opts.model ?? process.env.REA_MODEL ?? DEFAULT_MODEL;
+  const model = opts.model ?? process.env.REA_MODEL ?? process.env.OPENAI_MODEL ?? "";
   const maxTurns = opts.maxTurns ?? DEFAULT_MAX_TURNS;
   const maxTokens = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
   const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
@@ -243,20 +260,26 @@ export async function runReaBuild(opts: BuildOptions): Promise<BuildResult> {
     throw new Error(`games/${opts.game}/game.json has no "${port}" port (available: ${known})`);
   }
 
-  const baseUrl = opts.baseUrl ?? process.env.REEF_BASE_URL ?? process.env.OPENAI_BASE_URL ?? "https://api.reefinfra.ai/v1";
-  const apiKey = opts.apiKey ?? process.env.REEF_API_KEY ?? process.env.OPENAI_API_KEY ?? "";
+  const baseUrl = opts.baseUrl ?? process.env.REA_BASE_URL ?? process.env.OPENAI_BASE_URL ?? "";
+  const apiKey = opts.apiKey ?? process.env.REA_API_KEY ?? process.env.OPENAI_API_KEY ?? "";
 
   const systemPrompt = buildSystemPrompt(opts.game, port);
-  const userPrompt = `Build and verify the "${port}" port for "${opts.game}" (${cases.length} recorded cases). Start by listing files in games/${opts.game} and originals/${opts.game}, then read record.mjs and the original source.`;
+  const userPrompt = `Build and verify the "${port}" port for "${opts.game}" (${cases.length} recorded cases). Start by calling inspect_game() and listing files in games/${opts.game} and originals/${opts.game}.`;
 
   if (opts.dryRun) {
-    const summary = `dry-run: game=${opts.game} port=${port} cases=${cases.length} model=${model} endpoint=${normalizeEndpoint(baseUrl)} max_tokens=${maxTokens}`;
+    const summary = `dry-run: game=${opts.game} port=${port} cases=${cases.length} model=${model || "(unset)"} endpoint=${baseUrl ? normalizeEndpoint(baseUrl) : "(unset)"} max_tokens=${maxTokens}`;
     log(summary);
     return { passed: false, turns: 0, port, model, summary, dryRun: true };
   }
 
+  if (!baseUrl) {
+    throw new Error("missing endpoint: pass --base-url <url> or set REA_BASE_URL / OPENAI_BASE_URL");
+  }
+  if (!model) {
+    throw new Error("missing model: pass --model <id> or set REA_MODEL / OPENAI_MODEL");
+  }
   if (!apiKey) {
-    throw new Error("missing API key: set REEF_API_KEY or OPENAI_API_KEY in the environment");
+    throw new Error("missing API key: set REA_API_KEY or OPENAI_API_KEY in the environment");
   }
 
   const execTool = createSandboxExecutor(opts.root, opts.game, port);

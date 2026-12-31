@@ -6,8 +6,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { listGames, loadGame, caseFiles, verifyGames, summaryLines, packCases, packLine, snapshotCases, removeStaleCases } from "../lib/verify.mjs";
 import { scaffold } from "../lib/scaffold.mjs";
-import { runReaBuild, DEFAULT_MODEL, DEFAULT_MAX_TURNS, DEFAULT_MAX_TOKENS } from "../lib/build.mjs";
+import { runReaBuild, DEFAULT_MAX_TURNS, DEFAULT_MAX_TOKENS } from "../lib/build.mjs";
 import { runMutate, DEFAULT_MUTANT_COUNT } from "../lib/mutate.mjs";
+import { inspectGame, formatInspectReport } from "../lib/inspect.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [cmd, ...rest] = process.argv.slice(2);
@@ -17,10 +18,11 @@ const help = `rea-games: reverse-engineer a game's behavior, then check a rebuil
   rea-games list                        games, their ports and recorded cases
   rea-games new <game>                  scaffold games/<game> (game.json, record.mjs, GAME.md, port stub)
   rea-games record <game>               run the original and write cases/*.json
-  rea-games build <game> [options]      drive a reasoning model (default: ${DEFAULT_MODEL}) to write GAME.md + port until verify passes
+  rea-games inspect <game> [--json]     print recorded state schema, bounds, input alphabet, RNG tape profile, and original hotspots
+  rea-games build <game> [options]      drive any OpenAI-compatible model to write GAME.md + port until verify passes
                                           --port <name>         target port in game.json (default: web)
-                                          --model <id>          model id (default: $REA_MODEL or ${DEFAULT_MODEL})
-                                          --base-url <url>      OpenAI-compatible /v1 endpoint ($REEF_BASE_URL or $OPENAI_BASE_URL)
+                                          --model <id>          model id (or $REA_MODEL / $OPENAI_MODEL)
+                                          --base-url <url>      OpenAI-compatible /v1 endpoint (or $REA_BASE_URL / $OPENAI_BASE_URL)
                                           --max-turns <n>       maximum agentic turns (default: ${DEFAULT_MAX_TURNS})
                                           --max-tokens <n>      per-turn token budget (default: ${DEFAULT_MAX_TOKENS})
                                           --trajectory <file>   append turn-by-turn JSONL log
@@ -41,7 +43,7 @@ async function main() {
     const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     return console.log(version);
   }
-  if (["list", "new", "record", "build", "mutate", "pack", "verify"].includes(cmd)) {
+  if (["list", "new", "record", "inspect", "build", "mutate", "pack", "verify"].includes(cmd)) {
     if (rest.includes("--help") || rest.includes("-h")) return console.log(help);
     if (rest.includes("--version") || rest.includes("-v")) {
       const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -50,11 +52,29 @@ async function main() {
     const buildValueFlags = new Set(["--port", "--model", "--base-url", "--max-turns", "--max-tokens", "--trajectory"]);
     const mutateValueFlags = new Set(["--port", "--count"]);
     for (let i = 0; i < rest.length; i++) {
+      if (cmd === "inspect" && rest[i] === "--json") continue;
       if (cmd === "verify" && (rest[i] === "--port" || rest[i].startsWith("--port="))) {
         if (rest[i] === "--port") i++;
         continue;
       }
-      if (cmd === "build") {
+      if (cmd === "inspect") {
+    const asJson = rest.includes("--json");
+    const positional = rest.filter((a) => a !== "--json");
+    if (positional.length === 0 || positional[0] === "all") {
+      console.error(`usage: rea-games inspect <game> [--json]   (games: ${listGames(root).join(", ")})`);
+      process.exitCode = 2;
+      return;
+    }
+    if (positional.length > 1) {
+      console.error(`rea-games: inspect takes one game, got: ${positional.join(" ")}`);
+      process.exitCode = 2;
+      return;
+    }
+    const report = inspectGame(root, positional[0]);
+    console.log(asJson ? JSON.stringify(report, null, 2) : formatInspectReport(report));
+    return;
+  }
+  if (cmd === "build") {
         if (rest[i] === "--dry-run" || rest[i] === "--mutate") continue;
         const eqIdx = rest[i].indexOf("=");
         const flagName = eqIdx >= 0 ? rest[i].slice(0, eqIdx) : rest[i];
@@ -169,6 +189,23 @@ async function main() {
     if (dropped.length) console.log(`removed cases the recorder no longer writes: ${dropped.join(", ")}`);
     return;
   }
+  if (cmd === "inspect") {
+    const asJson = rest.includes("--json");
+    const positional = rest.filter((a) => a !== "--json");
+    if (positional.length === 0 || positional[0] === "all") {
+      console.error(`usage: rea-games inspect <game> [--json]   (games: ${listGames(root).join(", ")})`);
+      process.exitCode = 2;
+      return;
+    }
+    if (positional.length > 1) {
+      console.error(`rea-games: inspect takes one game, got: ${positional.join(" ")}`);
+      process.exitCode = 2;
+      return;
+    }
+    const report = inspectGame(root, positional[0]);
+    console.log(asJson ? JSON.stringify(report, null, 2) : formatInspectReport(report));
+    return;
+  }
   if (cmd === "build") {
     const positional: string[] = [];
     let port: string | undefined;
@@ -219,7 +256,7 @@ async function main() {
     }
 
     if (positional.length === 0 || positional[0] === "all") {
-      console.error(`usage: rea-games build <game> [--port web] [--model re] [--dry-run]   (games: ${listGames(root).join(", ")})`);
+      console.error(`usage: rea-games build <game> [--port web] [--model <id>] [--base-url <url>] [--dry-run]   (games: ${listGames(root).join(", ")})`);
       process.exitCode = 2;
       return;
     }

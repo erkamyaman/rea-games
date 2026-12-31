@@ -22,6 +22,7 @@ games/*/cases/.kept-*
 /lib/build.mjs
 /lib/compare.mjs
 /lib/demo-args.mjs
+/lib/inspect.mjs
 /lib/mutate.mjs
 /lib/playwright.mjs
 /lib/rng.mjs
@@ -46,6 +47,7 @@ games/*/cases/.kept-*
 /test/driver-timers.test.mjs
 /test/exported-names.test.mjs
 /test/game-json.test.mjs
+/test/inspect.test.mjs
 /test/mutate.test.mjs
 /test/pack.test.mjs
 /test/play-links.test.mjs

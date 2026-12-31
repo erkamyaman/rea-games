@@ -44,26 +44,32 @@ Single-file bundled playables (`docs/play/*.html`) should not depend on external
   escalation, win arpeggio), unlocked lazily on the first pointer or keyboard event.
 - Provide an explicit mute toggle (`aria-pressed`) in the HUD and respect user preference in `localStorage`.
 
-## 4. Driving Reasoning Models (`rea-games build`)
+## 4. Native Inspection & Bring-Your-Own-Model Build Loop
 
-`rea-games build <game>` drives any OpenAI-compatible `/v1/chat/completions` endpoint (including reasoning-heavy
-reverse-engineering models such as `re`) through the verify loop:
+`rea-games` ships the reverse-engineering primitives directly in the CLI so any coding agent or developer gets them
+without vendor lock-in:
+
+- **`rea-games inspect <game> [--json]`:** Extracts a structured dossier from the recorded cases and `originals/<game>`
+  (state schema with min/max bounds, input alphabet & `dt` range, RNG tape draws per case, and original `Math.random` /
+  timer call sites).
+- **`rea-games build <game>`:** Drives any OpenAI-compatible `/v1/chat/completions` endpoint you choose (local
+  Ollama/vLLM or any cloud provider) through `inspect_game` → `write_file` → `run_verify`:
 
 ```bash
-export REEF_API_KEY="..."           # or OPENAI_API_KEY
-export REEF_BASE_URL="https://..."  # or OPENAI_BASE_URL
-node bin/rea-games.mjs build <game> --port web --model re --max-tokens 16384 --trajectory logs/<game>.jsonl
+export OPENAI_API_KEY="..."           # or REA_API_KEY
+export OPENAI_BASE_URL="http://..."   # or REA_BASE_URL
+node bin/rea-games.mjs build <game> --port web --model <your-model> --max-tokens 16384 --mutate --trajectory logs/<game>.jsonl
 ```
 
-Key operational practices learned from running reasoning models on `rea-games`:
+Key operational practices built into `lib/build.mts`:
 
-1. **Give reasoning models enough `max_tokens` (`16384`–`32768`):** Models that emit long `reasoning_content` chains
-   can hit `finish_reason: "length"` before emitting tool calls if `max_tokens` is capped at `4096`. `rea-games build`
-   defaults to `16384` and automatically detects & nudges on a reasoning-token budget cliff.
+1. **Generous reasoning token budget (`--max-tokens 16384`):** Reasoning models that emit `reasoning_content` can hit
+   `finish_reason: "length"` before emitting tool calls if `max_tokens` is capped at `4096`. `rea-games build` defaults
+   to `16384` and automatically detects & nudges on a reasoning-token budget cliff.
 2. **Isolate the verification oracle:** `lib/build.mts` blocks `write_file` from touching `record.mjs`, `game.json`,
-   and `cases/*`. The model can only pass by making the port match the recorded traces.
+   and `cases/*`. Any model can only pass by making the port match the recorded traces.
 3. **Iterate on the exact first diff:** `run_verify()` returns the exact step index and field path (`trace[k].field: a != b`)
-   so the model fixes the root formula instead of guessing.
+   so fixes target the root formula instead of guessing.
 4. **Always run `--dry-run` first** in CI or new setups to validate game metadata, recorded cases, and endpoint
    resolution without spending tokens.
 5. **Follow up with automated mutant checks:** Pass `--mutate` to `rea-games build` or run
