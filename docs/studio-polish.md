@@ -66,5 +66,6 @@ Key operational practices learned from running reasoning models on `rea-games`:
    so the model fixes the root formula instead of guessing.
 4. **Always run `--dry-run` first** in CI or new setups to validate game metadata, recorded cases, and endpoint
    resolution without spending tokens.
-5. **Follow up with mutant checks:** Once `build` reaches 100% identical, still break 3 constants/branches on purpose
-   to confirm the recorded cases actually catch regressions.
+5. **Follow up with automated mutant checks:** Pass `--mutate` to `rea-games build` or run
+   `node bin/rea-games.mjs mutate <game> --port web --count 5` after `verify` turns green to automatically break
+   isolated constants/comparisons, confirm `verify` kills each mutant, and restore every file cleanly.

@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadGame, caseFiles, verifyGames } from "./verify.mjs";
+import { runMutate } from "./mutate.mjs";
 
 export const DEFAULT_MODEL = "re";
 export const DEFAULT_MAX_TURNS = 24;
@@ -22,6 +23,7 @@ export interface BuildOptions {
   maxTokens?: number;
   trajectoryPath?: string;
   dryRun?: boolean;
+  mutate?: boolean;
   log?: (line: string) => void;
   fetchImpl?: typeof fetch;
 }
@@ -331,8 +333,10 @@ export async function runReaBuild(opts: BuildOptions): Promise<BuildResult> {
     const toolCalls: ToolCall[] = msg.tool_calls ?? [];
     const finish = choice?.finish_reason ?? "";
     const reasoningLen = typeof msg.reasoning_content === "string" ? msg.reasoning_content.length : 0;
+    const cachedTok = usage.prompt_tokens_details?.cached_tokens ?? 0;
+    const cacheStr = usage.prompt_tokens && cachedTok ? ` cached=${Math.round((100 * cachedTok) / usage.prompt_tokens)}%` : "";
 
-    log(`[turn ${turn}/${maxTurns}] ${elapsedMs}ms finish=${finish} tools=${toolCalls.length} prompt=${usage.prompt_tokens ?? "?"} completion=${usage.completion_tokens ?? "?"}${reasoningLen ? ` reasoning_chars=${reasoningLen}` : ""}`);
+    log(`[turn ${turn}/${maxTurns}] ${elapsedMs}ms finish=${finish} tools=${toolCalls.length} prompt=${usage.prompt_tokens ?? "?"}${cacheStr} completion=${usage.completion_tokens ?? "?"}${reasoningLen ? ` reasoning_chars=${reasoningLen}` : ""}`);
     writeTraj({
       turn,
       elapsedMs,
@@ -386,6 +390,9 @@ export async function runReaBuild(opts: BuildOptions): Promise<BuildResult> {
       });
       if (verified) {
         log(`verified ${opts.game} / ${port} in ${turn} ${turn === 1 ? "turn" : "turns"}!`);
+        if (opts.mutate) {
+          runMutate({ root: opts.root, game: opts.game, port, log });
+        }
         return { passed: true, turns: turn, port, model, summary: output, trajectoryPath: opts.trajectoryPath };
       }
     }

@@ -44,7 +44,8 @@ In a source checkout, run `npm ci` to compile the TypeScript modules and `npm ru
 6. **Verify**: `rea-games verify <game> --port <name>`. The first difference is printed with its path
    (`trace[412].tRex.yPos: 46 != 45.5`). Fix the port, not the case. Use the number, not a guess.
 7. **Break it on purpose** in at least three ways (change a constant, an offset, an off-by-one) and see `verify` fail
-   each time with a trace difference, not a crash. A check that cannot fail proves nothing. Put the numbers in the PR.
+   each time with a trace difference, not a crash — or run `rea-games mutate <game> --port <name>` (or pass `--mutate`
+   to `rea-games build`) to automate this check. A check that cannot fail proves nothing. Put the numbers in the PR.
 8. **Play it** in the engine: a web page with your own art (see [`docs/studio-polish.md`](../../docs/studio-polish.md)
    for DPR canvas sync, zero-dependency WebAudio SFX, clean sprite alpha, and mobile touch guidelines), then
    Godot/Bevy/Unity ports that run the same cases.

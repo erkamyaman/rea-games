@@ -125,8 +125,9 @@ Or by hand:
 node bin/rea-games.mjs list
 node bin/rea-games.mjs new my-game        # scaffold games/my-game
 node bin/rea-games.mjs record my-game     # run the original, write the cases
-node bin/rea-games.mjs build my-game --port web --model re   # optional: drive an OpenAI-compatible reasoning model until verify passes
+node bin/rea-games.mjs build my-game --port web --model re --mutate  # optional: drive a reasoning model until verify + mutant checks pass
 node bin/rea-games.mjs verify my-game --port web
+node bin/rea-games.mjs mutate my-game --port web                     # break constants/operators on purpose and prove verify fails each time
 node bin/rea-games.mjs pack all           # gzip the cases for git
 ```
 
