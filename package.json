@@ -42,6 +42,7 @@
     "DECISIONS.md",
     "docs/game-md.md",
     "docs/studio-polish.md",
+    "docs/unity.md",
     "docs/assets/logo.png",
     "!games/*/ports/bevy/target/",
     "!games/*/ports/unity/Library/",

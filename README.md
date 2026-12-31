@@ -48,7 +48,10 @@ does it for video, [craft-anything](https://github.com/storytold/craft-anything)
 
 In your browser, no install: **[erkamyaman.github.io/rea-games](https://erkamyaman.github.io/rea-games/)**
 
-Each is written from a behavior spec (`GAME.md`), draws its own art, and passes its recording.
+Each rebuild is written clean-room from a behavior spec (`GAME.md`), passes its frame-by-frame recording, and owns its
+own presentation — whether a 2D HTML5 canvas, a **Unity 6** project, **Godot 4**, or **Rust (Bevy)**. Because
+`rea-games` verifies the deterministic rules core separately from rendering, the exact same verified logic can drive
+retro 2D visuals or full **3D scenes** (3D meshes, URP lighting, shaders, camera rigs, and mobile touch UI).
 
 | Game | Original | Play | Verified |
 |---|---|---|---|
@@ -141,10 +144,25 @@ Needs Node 22. Browser games also need Playwright with Chromium (`npm install --
 | Web (canvas, one HTML file, mobile friendly) | every game (2048, Dino, Canvas Bird, Blocks, Bricks, Paddles, Mines, Cruel Mines, Snake, Rocks), verified |
 | Rust / Bevy | 2048, Dino, Canvas Bird and Blocks as Bevy projects (`dino-core` logic verified through `dino-runner`; the Bevy windows were played on Windows only: see `docs/STATUS.md`) |
 | Godot 4.4 (GDScript) | 2048, Dino, Canvas Bird, Blocks and Mines, verified: a headless runner passes every case. Each playable scene (`ports/godot/main.tscn`) loads and takes input in a headless smoke test. The first four were played on Windows with Godot 4.7.2, not on 4.4; the Mines scene was run with Godot 4.4.1 on Linux, driven by a script rather than played by hand (details in `docs/STATUS.md`) |
-| Unity (C#) | 2048, verified: a `dotnet` runner compiles the Unity scene's own rules file and passes every case. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen |
+| Unity (C#) | 2048, verified: a headless `dotnet` runner compiles the Unity 6 scene's own pure-C# rules file (`Assets/Scripts/Game2048.cs`, zero `UnityEngine` imports) and passes every case without the editor. The Unity 6 scene (`ports/unity`) was built for Windows and played with the keyboard; the win and game-over overlays were not seen on screen. See [`docs/unity.md`](docs/unity.md) for the Unity 6 & 3D architecture guide |
 | Capacitor (wrap the web build for iOS/Android) | `apps/capacitor`: 2048, Dino, Canvas Bird and Blocks in an Android app (the pages from `docs/play/`, copied unchanged), played with touch on one Android 15 emulator (Pixel 8 Pro, built on Windows). No iOS project yet, and no real device was tried |
 
 A port counts as verified only when `verify` runs it through its runner. Ports that are not verified are labelled as such.
+
+## Unity 6 & 3D Engines
+
+`rea-games` is designed so **Unity 6**, **Godot 4 (2D/3D)**, and **Bevy (2D/3D)** ports stay provably identical to the
+original without sacrificing modern visuals:
+
+- **One shared deterministic core:** Keep all rules, fixed-step kinematics, collision math, and RNG draws in a pure
+  engine-free module (`Assets/Scripts/<Game>Core.cs` in C# 9 for Unity, `*-core` crate for Bevy, pure GDScript for
+  Godot). Headless runners verify every recorded frame in CI in under a second — no Unity Editor required.
+- **Upgrade visuals freely to 3D or studio 2D:** Layer 3D meshes, URP shaders, camera rigs, spring interpolation,
+  particles, spatial audio, and mobile touch controls in the engine view (`MonoBehaviour` / Bevy systems / Godot scenes)
+  on top of the verified core, using a separate cosmetic RNG stream so visual juice never desyncs the gameplay tape.
+- **Guides:** [`docs/unity.md`](docs/unity.md) (Unity 6 & 3D architecture, `.csproj` setup, mobile/iOS/Android notes) ·
+  [`docs/studio-polish.md`](docs/studio-polish.md) (60fps canvas juice, WebAudio synthesis, sprite alpha hygiene, and
+  native `inspect` / `mutate` / `build` workflow).
 
 ## Legal, in short
 
@@ -156,7 +174,7 @@ Rebuilding behavior from a recording is clean-room work. Originals are included 
 - Games must be runnable and deterministic once their clock and random numbers are controlled. Network games, and games whose state cannot be observed from outside, need more work.
 - Coverage is what the cases hit. Each `GAME.md` lists the gaps (for Dino: few crashes into the flying obstacle; for Canvas Bird: few hits on the bottom pipe).
 
-Details: [`docs/STATUS.md`](docs/STATUS.md) · [`DECISIONS.md`](DECISIONS.md) · [`docs/studio-polish.md`](docs/studio-polish.md) · [`docs/pitfalls.md`](docs/pitfalls.md) · [`NOTICE`](NOTICE)
+Details: [`docs/STATUS.md`](docs/STATUS.md) · [`docs/unity.md`](docs/unity.md) · [`docs/studio-polish.md`](docs/studio-polish.md) · [`DECISIONS.md`](DECISIONS.md) · [`docs/pitfalls.md`](docs/pitfalls.md) · [`NOTICE`](NOTICE)
 
 ## Sponsors
 

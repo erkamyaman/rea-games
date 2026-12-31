@@ -51,8 +51,9 @@ In a source checkout, run `npm ci` to compile the TypeScript modules and `npm ru
 8. **Play it** in the engine: a web page with your own art (see [`docs/studio-polish.md`](../../docs/studio-polish.md)
    for DPR canvas sync, zero-dependency WebAudio SFX, clean sprite alpha, and mobile touch guidelines), then
    Godot/Bevy/Unity ports that run the same cases.
-   The reference Unity port is `games/2048/ports/unity`: plain C# rules shared by the scene and a `dotnet` runner. An engine port counts as verified
-   only when it runs the cases through a runner; otherwise label it "not verified".
+   The reference Unity port is `games/2048/ports/unity` (see [`docs/unity.md`](../../docs/unity.md) for the Unity 6 &
+   3D architecture guide): plain C# 9 rules shared by the scene and a headless `dotnet` runner. An engine port counts as
+   verified only when it runs the cases through a runner; otherwise label it "not verified".
 9. **Register and pack.** List each port under `ports` in `game.json`: `cmd` (the runner, run from `games/<game>`),
    optional `build` (run once before the cases), and `play` for the web page that `node scripts/bundle.mjs` turns
    into `docs/play/<game>.html`. Then run `rea-games pack <game>`: the repository keeps cases gzipped, and a
