@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { listGames, loadGame, caseFiles, verifyGames, summaryLines, packCases, packLine, snapshotCases, removeStaleCases } from "../lib/verify.mjs";
 import { scaffold } from "../lib/scaffold.mjs";
+import { runReaBuild, DEFAULT_MODEL, DEFAULT_MAX_TURNS, DEFAULT_MAX_TOKENS } from "../lib/build.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [cmd, ...rest] = process.argv.slice(2);
@@ -15,6 +16,14 @@ const help = `rea-games: reverse-engineer a game's behavior, then check a rebuil
   rea-games list                        games, their ports and recorded cases
   rea-games new <game>                  scaffold games/<game> (game.json, record.mjs, GAME.md, port stub)
   rea-games record <game>               run the original and write cases/*.json
+  rea-games build <game> [options]      drive a reasoning model (default: ${DEFAULT_MODEL}) to write GAME.md + port until verify passes
+                                          --port <name>         target port in game.json (default: web)
+                                          --model <id>          model id (default: $REA_MODEL or ${DEFAULT_MODEL})
+                                          --base-url <url>      OpenAI-compatible /v1 endpoint ($REEF_BASE_URL or $OPENAI_BASE_URL)
+                                          --max-turns <n>       maximum agentic turns (default: ${DEFAULT_MAX_TURNS})
+                                          --max-tokens <n>      per-turn token budget (default: ${DEFAULT_MAX_TOKENS})
+                                          --trajectory <file>   append turn-by-turn JSONL log
+                                          --dry-run             validate setup and print resolved config without calling the API
   rea-games pack [game|all]             gzip the cases, of every game when left out (the repository keeps them packed)
   rea-games verify [game|all] [--port web|godot|bevy|unity]   replay every case through a port, every game and port when left out
   rea-games --version, -v               print the version from package.json
@@ -27,16 +36,26 @@ async function main() {
     const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     return console.log(version);
   }
-  if (["list", "new", "record", "pack", "verify"].includes(cmd)) {
+  if (["list", "new", "record", "build", "pack", "verify"].includes(cmd)) {
     if (rest.includes("--help") || rest.includes("-h")) return console.log(help);
     if (rest.includes("--version") || rest.includes("-v")) {
       const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
       return console.log(version);
     }
+    const buildValueFlags = new Set(["--port", "--model", "--base-url", "--max-turns", "--max-tokens", "--trajectory"]);
     for (let i = 0; i < rest.length; i++) {
       if (cmd === "verify" && (rest[i] === "--port" || rest[i].startsWith("--port="))) {
         if (rest[i] === "--port") i++;
         continue;
+      }
+      if (cmd === "build") {
+        if (rest[i] === "--dry-run") continue;
+        const eqIdx = rest[i].indexOf("=");
+        const flagName = eqIdx >= 0 ? rest[i].slice(0, eqIdx) : rest[i];
+        if (buildValueFlags.has(flagName)) {
+          if (eqIdx < 0) i++;
+          continue;
+        }
       }
       if (rest[i].startsWith("-")) {
         console.error(`rea-games: unknown option "${rest[i]}"`);
@@ -134,6 +153,82 @@ async function main() {
       console.log(`recorded ${g}:`, result);
     }
     if (dropped.length) console.log(`removed cases the recorder no longer writes: ${dropped.join(", ")}`);
+    return;
+  }
+  if (cmd === "build") {
+    const positional: string[] = [];
+    let port: string | undefined;
+    let model: string | undefined;
+    let baseUrl: string | undefined;
+    let maxTurns: number | undefined;
+    let maxTokens: number | undefined;
+    let trajectoryPath: string | undefined;
+    let dryRun = false;
+
+    const readVal = (flag: string, arg: string, idx: number): [string, number] => {
+      if (arg.includes("=")) return [arg.slice(arg.indexOf("=") + 1), idx];
+      const next = rest[idx + 1];
+      if (!next || next.startsWith("-")) throw new Error(`${flag} needs a value`);
+      return [next, idx + 1];
+    };
+
+    try {
+      for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === "--dry-run") { dryRun = true; continue; }
+        if (a === "--port" || a.startsWith("--port=")) { [port, i] = readVal("--port", a, i); continue; }
+        if (a === "--model" || a.startsWith("--model=")) { [model, i] = readVal("--model", a, i); continue; }
+        if (a === "--base-url" || a.startsWith("--base-url=")) { [baseUrl, i] = readVal("--base-url", a, i); continue; }
+        if (a === "--trajectory" || a.startsWith("--trajectory=")) { [trajectoryPath, i] = readVal("--trajectory", a, i); continue; }
+        if (a === "--max-turns" || a.startsWith("--max-turns=")) {
+          let raw: string; [raw, i] = readVal("--max-turns", a, i);
+          const n = Number(raw);
+          if (!Number.isInteger(n) || n < 1) throw new Error(`--max-turns must be a positive integer, got ${JSON.stringify(raw)}`);
+          maxTurns = n;
+          continue;
+        }
+        if (a === "--max-tokens" || a.startsWith("--max-tokens=")) {
+          let raw: string; [raw, i] = readVal("--max-tokens", a, i);
+          const n = Number(raw);
+          if (!Number.isInteger(n) || n < 256) throw new Error(`--max-tokens must be an integer >= 256, got ${JSON.stringify(raw)}`);
+          maxTokens = n;
+          continue;
+        }
+        positional.push(a);
+      }
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 2;
+      return;
+    }
+
+    if (positional.length === 0 || positional[0] === "all") {
+      console.error(`usage: rea-games build <game> [--port web] [--model re] [--dry-run]   (games: ${listGames(root).join(", ")})`);
+      process.exitCode = 2;
+      return;
+    }
+    if (positional.length > 1) {
+      console.error(`rea-games: build takes one game, got: ${positional.join(" ")}`);
+      process.exitCode = 2;
+      return;
+    }
+
+    const res = await runReaBuild({
+      root,
+      game: positional[0],
+      port,
+      model,
+      baseUrl,
+      maxTurns,
+      maxTokens,
+      trajectoryPath,
+      dryRun,
+      log: console.log,
+    });
+    if (!res.dryRun && !res.passed) {
+      console.error(res.summary);
+      process.exitCode = 1;
+    }
     return;
   }
   if (cmd === "pack") {

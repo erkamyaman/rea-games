@@ -19,6 +19,7 @@ games/*/cases/.kept-*
 /games/paddles/record.mjs
 /games/rocks/record.mjs
 /games/snake/record.mjs
+/lib/build.mjs
 /lib/compare.mjs
 /lib/demo-args.mjs
 /lib/playwright.mjs
@@ -30,6 +31,7 @@ games/*/cases/.kept-*
 /scripts/bundle.mjs
 /scripts/exported-names.mjs
 /scripts/render-brand.mjs
+/test/build.test.mjs
 /test/bundle-check.test.mjs
 /test/bundle.test.mjs
 /test/canvas-bird-logic.test.mjs

@@ -97,7 +97,7 @@ process.stdout.write(JSON.stringify({ trace, tapeUsed: used }));
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${name} · rea-games</title>
 <meta name="description" content="TODO: one sentence on how ${name} is played.">
 <meta property="og:title" content="${name} · rea-games">
@@ -105,24 +105,91 @@ process.stdout.write(JSON.stringify({ trace, tapeUsed: used }));
 <meta property="og:image" content="https://erkamyaman.github.io/rea-games/assets/social-preview.png">
 <link rel="icon" href="./favicon.png">
 <style>
-  :root { --bg:#14161c; --text:#e8eaf0; --muted:#8b93a7; --accent:#4f8cff; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text);
-         font:16px/1.4 system-ui,sans-serif; text-align:center; }
-  main { padding:20px; }
-  p { color:var(--muted); max-width:44ch; }
-  nav.site { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; font-size:14px; }
+  :root { --bg:#141821; --panel:#1d2432; --border:#2e3a50; --text:#eef2fa; --muted:#9aa5bc; --accent:#4f8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; display:grid; place-items:center; background:radial-gradient(circle at 50% 18%,#1f293c 0%,var(--bg) 72%); color:var(--text);
+         font:16px/1.4 system-ui,-apple-system,sans-serif; text-align:center; }
+  main { width:min(100%, 460px); padding:16px; display:flex; flex-direction:column; gap:12px; }
+  p { margin:0 auto; color:var(--muted); max-width:44ch; font-size:14px; }
+  nav.site { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:14px; }
   nav.site a { color:var(--muted); text-decoration:none; padding:4px 0; border-radius:4px; }
   nav.site a:hover { color:var(--text); text-decoration:underline; }
   nav.site a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; color:var(--text); }
+  button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   nav.site a.repo { font-size:13px; }
+  .hud { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; background:var(--panel); border:1px solid var(--border); border-radius:14px; }
+  .hud h1 { margin:0; font-size:18px; letter-spacing:0.2px; }
+  .hud-btn { border:1px solid var(--border); background:#252f42; color:var(--text); border-radius:10px; padding:6px 10px; font:600 13px/1 system-ui,sans-serif; cursor:pointer; }
+  .stage-wrap { position:relative; width:100%; aspect-ratio:4 / 5; background:#0f141d; border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  canvas { width:100%; height:100%; display:block; touch-action:none; }
 </style>
 </head>
 <body>
 <main>
 <nav class="site" aria-label="rea-games"><a href="../index.html">&larr; All games</a><a class="repo" href="https://github.com/erkamyaman/rea-games">rea-games on GitHub</a></nav>
-<h1>${name}</h1>
-<p>TODO: draw the game, step it through a case's inputs and tape, and show the same trace. Keep the rules in one module so verify can run it.</p>
+<header class="hud">
+  <h1>${name}</h1>
+  <button type="button" class="hud-btn" id="btn-mute" aria-pressed="false">Sound: On</button>
+</header>
+<div class="stage-wrap"><canvas id="stage" aria-label="${name} game canvas"></canvas></div>
+<p>TODO: wire the pure rules module into this DPR-scaled 60fps canvas loop so play and verify share the same logic.</p>
 </main>
+<script type="module">
+// Minimal zero-dependency WebAudio SFX helper (unlocks on first user gesture).
+const sfx = (() => {
+  let ctx = null, muted = false;
+  const ensure = () => (ctx ??= new (window.AudioContext || window.webkitAudioContext)());
+  return {
+    get muted() { return muted; },
+    toggle() { muted = !muted; return muted; },
+    tone(freq = 440, dur = 0.08, gain = 0.12) {
+      if (muted) return;
+      const ac = ensure();
+      if (ac.state === "suspended") ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "triangle"; o.frequency.value = freq;
+      g.gain.setValueAtTime(gain, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+    },
+  };
+})();
+
+const muteBtn = document.getElementById("btn-mute");
+muteBtn.addEventListener("click", () => {
+  const m = sfx.toggle();
+  muteBtn.textContent = m ? "Sound: Off" : "Sound: On";
+  muteBtn.setAttribute("aria-pressed", String(m));
+  if (!m) sfx.tone(520, 0.06, 0.08);
+});
+
+const cv = document.getElementById("stage");
+const ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr));
+  cv.height = Math.max(1, Math.round(H * dpr));
+}
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(cv.parentElement);
+window.addEventListener("resize", resize);
+resize();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+  // TODO: step rules(dt) and draw state here
+  ctx.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
 `);

@@ -38,11 +38,16 @@ In a source checkout, run `npm ci` to compile the TypeScript modules and `npm ru
    cannot change the trace.
 5. **Write the port** as pure logic: no DOM, no clock, an injected `rng`. A runner reads a case without `trace` on stdin and prints
    `{trace, tapeUsed}`. Do not translate the original line by line; write from `GAME.md`, then check.
+   You can also drive an OpenAI-compatible reasoning model (such as `re`) through steps 4–6 automatically with
+   `rea-games build <game> --port <name> --model re` (use `--dry-run` first to validate setup; set `REEF_API_KEY` or
+   `OPENAI_API_KEY` in the environment).
 6. **Verify**: `rea-games verify <game> --port <name>`. The first difference is printed with its path
    (`trace[412].tRex.yPos: 46 != 45.5`). Fix the port, not the case. Use the number, not a guess.
 7. **Break it on purpose** in at least three ways (change a constant, an offset, an off-by-one) and see `verify` fail
    each time with a trace difference, not a crash. A check that cannot fail proves nothing. Put the numbers in the PR.
-8. **Play it** in the engine: a web page with your own art, then Godot/Bevy/Unity ports that run the same cases.
+8. **Play it** in the engine: a web page with your own art (see [`docs/studio-polish.md`](../../docs/studio-polish.md)
+   for DPR canvas sync, zero-dependency WebAudio SFX, clean sprite alpha, and mobile touch guidelines), then
+   Godot/Bevy/Unity ports that run the same cases.
    The reference Unity port is `games/2048/ports/unity`: plain C# rules shared by the scene and a `dotnet` runner. An engine port counts as verified
    only when it runs the cases through a runner; otherwise label it "not verified".
 9. **Register and pack.** List each port under `ports` in `game.json`: `cmd` (the runner, run from `games/<game>`),
