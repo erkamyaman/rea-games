@@ -282,3 +282,8 @@ Omit `only` to record all cases; an explicit empty list is also an error, not a 
 `path.resolve` does not follow symlinks and `readFileSync` does, so a link inside the served folder pointing outside
 it returned the outside file. Judge the `realpath` of the target against the real folder, and keep a symlink that
 stays inside working.
+
+**A schema that only opens objects in a list never sees the values in a plain list.** `inspect` recorded the
+length of every array and then walked only the objects inside it, so a 2048 `grid` reported `array(len) 4..4`
+and the tile values, the one bound a port needs, were nowhere in the dossier. Walk every element at
+`field[]`, plain values and nested lists included, so `grid[][]` carries the observed tile range.
