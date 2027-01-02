@@ -99,6 +99,9 @@ test("sandbox executor refuses a symlink that escapes the game folder or aliases
 
     const exec = createSandboxExecutor(repo.dir, "demo", "web");
 
+    fs.symlinkSync(path.join(gameDir, "absent"), path.join(gameDir, "dangling"));
+    assert.match(exec("write_file", { path: "games/demo/dangling", content: "x" }).output, /^Error:/);
+    assert.equal(fs.existsSync(path.join(gameDir, "absent")), false);
     const escapeRead = exec("read_file", { path: "games/demo/escape/secret.txt" });
     assert.match(escapeRead.output, /^Error: read_file only allowed/);
     const escapeList = exec("list_files", { dir: "games/demo/escape" });

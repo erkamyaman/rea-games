@@ -288,5 +288,5 @@ sandbox judged `read_file` / `write_file` paths with `path.resolve` plus a prefi
 protection (`cases/`, `record.mjs`, `game.json`) compared the same lexical path. `path.resolve` does not
 follow symlinks and the fs calls do, so `games/<game>/escape -> /outside` wrote outside the folder and
 `games/<game>/alias -> games/<game>/cases` replaced a recorded case. Judge the real target (for a write
-that does not exist yet, the real nearest ancestor plus the rest, resolving a dangling link by hand)
+that does not exist yet, the real nearest ancestor plus the rest, rejecting dangling links)
 against the real folders, oracle check included, and keep a link that stays inside working.

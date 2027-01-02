@@ -122,31 +122,28 @@ function isInside(parent: string, child: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
-// The real path a target names, following symlinks: path.resolve does not, but the fs calls
-// below do, so a link inside the game folder could read or write outside it, or alias an
-// oracle file (cases/, record.mjs) past its lexical check. A write target may not exist yet,
-// and a link may dangle, so walk up to the nearest existing ancestor (resolving a dangling
-// link by hand) and re-attach the rest.
-function realTarget(target: string): string {
+// Resolve existing components through the OS. Only append ordinary missing
+// names. A dangling link or permission error cannot establish containment.
+function realTarget(target: string): string | null {
   let cur = target;
   const rest: string[] = [];
-  for (let i = 0; i < 40; i++) {
+  for (;;) {
     try {
-      return path.join(fs.realpathSync(cur), ...rest);
-    } catch { /* not there (yet): look at the parent, or through a dangling link */ }
-    let st;
-    try { st = fs.lstatSync(cur); } catch { st = undefined; }
-    if (st?.isSymbolicLink()) {
-      cur = path.resolve(path.dirname(cur), fs.readlinkSync(cur));
+      fs.lstatSync(cur);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
+      const parent = path.dirname(cur);
+      if (parent === cur) return null;
+      rest.unshift(path.basename(cur));
+      cur = parent;
       continue;
     }
-    const parent = path.dirname(cur);
-    if (parent === cur) return path.join(cur, ...rest);
-    rest.unshift(path.basename(cur));
-    cur = parent;
+    try {
+      return path.join(fs.realpathSync.native(cur), ...rest);
+    } catch {
+      return null;
+    }
   }
-  // A symlink loop: name a path inside no allowed folder, so every check refuses it.
-  return path.join(path.parse(target).root, ".symlink-loop", ...rest);
 }
 
 function walkFiles(baseDir: string, maxFiles = 200): string[] {
@@ -182,6 +179,10 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
   const realSpecDoc = realTarget(specDoc);
   const realProtectedFiles = new Set([...protectedFiles].map(realTarget));
 
+  if (!realGameDir || !realOrigDir || !realCasesDir || !realSpecDoc || realProtectedFiles.has(null)) {
+    throw new Error("Cannot resolve sandbox boundaries");
+  }
+
   return function execTool(name: string, rawArgs: Record<string, unknown>): { output: string; verified: boolean } {
     if (name === "inspect_game") {
       try {
@@ -195,10 +196,10 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
       const rel = String(rawArgs.dir ?? "");
       const target = path.resolve(resolvedRoot, rel);
       const real = realTarget(target);
-      if ((!isInside(gameDir, target) && !isInside(origDir, target)) || (!isInside(realGameDir, real) && !isInside(realOrigDir, real))) {
+      if (!real || (!isInside(gameDir, target) && !isInside(origDir, target)) || (!isInside(realGameDir, real) && !isInside(realOrigDir, real))) {
         return { output: `Error: list_files only allowed inside games/${game} or originals/${game}`, verified: false };
       }
-      if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+      if (!fs.existsSync(real) || !fs.statSync(real).isDirectory()) {
         return { output: `Error: directory not found: ${rel}`, verified: false };
       }
       const files = walkFiles(target).map((f) => path.relative(resolvedRoot, f));
@@ -209,18 +210,18 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
       const rel = String(rawArgs.path ?? "");
       const target = path.resolve(resolvedRoot, rel);
       const real = realTarget(target);
-      const allowed = (isInside(gameDir, target) || isInside(origDir, target) || target === specDoc)
+      const allowed = real && (isInside(gameDir, target) || isInside(origDir, target) || target === specDoc)
         && (isInside(realGameDir, real) || isInside(realOrigDir, real) || real === realSpecDoc);
-      if (!allowed) {
+      if (!real || !allowed) {
         return { output: `Error: read_file only allowed inside games/${game}, originals/${game}, or docs/game-md.md`, verified: false };
       }
-      if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      if (!fs.existsSync(real) || !fs.statSync(real).isFile()) {
         return { output: `Error: file not found: ${rel}`, verified: false };
       }
       if (target.endsWith(".gz")) {
         return { output: `Error: ${rel} is gzipped binary; read record.mjs or GAME.md instead of raw .json.gz traces`, verified: false };
       }
-      const lines = fs.readFileSync(target, "utf8").split(/\r?\n/);
+      const lines = fs.readFileSync(real, "utf8").split(/\r?\n/);
       const start = Math.max(1, Number(rawArgs.start_line ?? 1) || 1);
       const end = Math.min(lines.length, Number(rawArgs.end_line ?? lines.length) || lines.length);
       let out = lines.slice(start - 1, end).map((l, i) => `${start + i}: ${l}`).join("\n");
@@ -233,14 +234,14 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
       const content = String(rawArgs.content ?? "");
       const target = path.resolve(resolvedRoot, rel);
       const real = realTarget(target);
-      if (!isInside(gameDir, target) || target === gameDir || !isInside(realGameDir, real) || real === realGameDir) {
+      if (!real || !isInside(gameDir, target) || target === gameDir || !isInside(realGameDir, real) || real === realGameDir) {
         return { output: `Error: write_file only allowed inside games/${game}/`, verified: false };
       }
       if (protectedFiles.has(target) || isInside(casesDir, target) || realProtectedFiles.has(real) || isInside(realCasesDir, real)) {
         return { output: `Error: refusing to overwrite verification oracle file: ${rel}`, verified: false };
       }
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.writeFileSync(target, content, "utf8");
+      fs.mkdirSync(path.dirname(real), { recursive: true });
+      fs.writeFileSync(real, content, "utf8");
       return { output: `Wrote ${Buffer.byteLength(content, "utf8")} bytes to ${path.relative(resolvedRoot, target)}`, verified: false };
     }
 
