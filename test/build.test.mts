@@ -83,6 +83,46 @@ test("sandbox executor protects verification oracle and blocks path traversal", 
   }
 });
 
+test("sandbox executor refuses a symlink that escapes the game folder or aliases an oracle file", () => {
+  const repo = makeTempRepo();
+  try {
+    const gameDir = path.join(repo.dir, "games/demo");
+    const outside = path.join(repo.dir, "outside");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, "secret.txt"), "secret\n");
+    fs.symlinkSync(outside, path.join(gameDir, "escape"), "dir");
+    fs.symlinkSync(path.join(gameDir, "cases"), path.join(gameDir, "alias"), "dir");
+    fs.symlinkSync(path.join(gameDir, "record.mjs"), path.join(gameDir, "recorder.mjs"));
+    // A link that stays inside the game folder keeps working.
+    fs.mkdirSync(path.join(gameDir, "notes"));
+    fs.symlinkSync(path.join(gameDir, "notes"), path.join(gameDir, "inside"), "dir");
+
+    const exec = createSandboxExecutor(repo.dir, "demo", "web");
+
+    const escapeRead = exec("read_file", { path: "games/demo/escape/secret.txt" });
+    assert.match(escapeRead.output, /^Error: read_file only allowed/);
+    const escapeList = exec("list_files", { dir: "games/demo/escape" });
+    assert.match(escapeList.output, /^Error: list_files only allowed/);
+    const escapeWrite = exec("write_file", { path: "games/demo/escape/pwned.txt", content: "x" });
+    assert.match(escapeWrite.output, /^Error: write_file only allowed/);
+    assert.equal(fs.existsSync(path.join(outside, "pwned.txt")), false);
+
+    // The oracle files stay protected through an alias, not only by their own names.
+    const aliasWrite = exec("write_file", { path: "games/demo/alias/basic.json", content: "tampered" });
+    assert.match(aliasWrite.output, /refusing to overwrite verification oracle file/);
+    assert.equal(fs.readFileSync(path.join(gameDir, "cases/basic.json"), "utf8"), RECORDED_CASE);
+    const recorderWrite = exec("write_file", { path: "games/demo/recorder.mjs", content: "tampered" });
+    assert.match(recorderWrite.output, /refusing to overwrite verification oracle file/);
+    assert.equal(fs.readFileSync(path.join(gameDir, "record.mjs"), "utf8"), "export function record() {}\n");
+
+    const insideWrite = exec("write_file", { path: "games/demo/inside/note.md", content: "# note\n" });
+    assert.match(insideWrite.output, /^Wrote \d+ bytes/);
+    assert.equal(fs.readFileSync(path.join(gameDir, "notes/note.md"), "utf8"), "# note\n");
+  } finally {
+    repo.cleanup();
+  }
+});
+
 test("runReaBuild dry-run validates setup without requiring an API key", async () => {
   const repo = makeTempRepo();
   try {
