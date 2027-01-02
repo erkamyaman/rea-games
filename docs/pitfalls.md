@@ -283,6 +283,14 @@ Omit `only` to record all cases; an explicit empty list is also an error, not a 
 it returned the outside file. Judge the `realpath` of the target against the real folder, and keep a symlink that
 stays inside working.
 
+**A lexical sandbox check let a symlink write outside the game folder and overwrite a case.** The build
+sandbox judged `read_file` / `write_file` paths with `path.resolve` plus a prefix check, and the oracle
+protection (`cases/`, `record.mjs`, `game.json`) compared the same lexical path. `path.resolve` does not
+follow symlinks and the fs calls do, so `games/<game>/escape -> /outside` wrote outside the folder and
+`games/<game>/alias -> games/<game>/cases` replaced a recorded case. Judge the real target (for a write
+that does not exist yet, the real nearest ancestor plus the rest, rejecting dangling links)
+against the real folders, oracle check included, and keep a link that stays inside working.
+
 **A schema that only opens objects in a list never sees the values in a plain list.** `inspect` recorded the
 length of every array and then walked only the objects inside it, so a 2048 `grid` reported `array(len) 4..4`
 and the tile values, the one bound a port needs, were nowhere in the dossier. Walk every element at
