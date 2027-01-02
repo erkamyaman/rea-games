@@ -50,6 +50,30 @@ test("inspectGame counts a peak that lasts one frame, and every object of a list
   }
 });
 
+test("inspectGame bounds the values inside plain and nested arrays, not only their lengths", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rea-inspect-"));
+  try {
+    const game = path.join(dir, "games/demo");
+    fs.mkdirSync(path.join(game, "cases"), { recursive: true });
+    fs.writeFileSync(path.join(game, "game.json"), JSON.stringify({ ports: {} }));
+    const trace = [
+      { grid: [[2, 4], [8, 0]], mixed: [99, [1, 2]], speeds: [1, 3] },
+      { grid: [[2048, 0], [0, 0]], speeds: [9] },
+    ];
+    fs.writeFileSync(path.join(game, "cases/grid.json"), JSON.stringify({ tape: [], inputs: [], trace }));
+
+    const report = inspectGame(dir, "demo");
+    assert.equal(report.stateSchema["mixed[]"].min, 99);
+    assert.equal(report.stateSchema["mixed[]"].maxLength, 2);
+    assert.equal(report.stateSchema["grid[][]"].min, 0);
+    assert.equal(report.stateSchema["grid[][]"].max, 2048);
+    assert.equal(report.stateSchema["speeds[]"].min, 1);
+    assert.equal(report.stateSchema["speeds[]"].max, 9);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("CLI rea-games inspect validates arguments and outputs markdown and JSON", () => {
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [path.join(root, "bin/rea-games.mjs"), ...args], { encoding: "utf8" });
