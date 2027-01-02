@@ -57,12 +57,14 @@ test("inspectGame bounds the values inside plain and nested arrays, not only the
     fs.mkdirSync(path.join(game, "cases"), { recursive: true });
     fs.writeFileSync(path.join(game, "game.json"), JSON.stringify({ ports: {} }));
     const trace = [
-      { grid: [[2, 4], [8, 0]], speeds: [1, 3] },
+      { grid: [[2, 4], [8, 0]], mixed: [99, [1, 2]], speeds: [1, 3] },
       { grid: [[2048, 0], [0, 0]], speeds: [9] },
     ];
     fs.writeFileSync(path.join(game, "cases/grid.json"), JSON.stringify({ tape: [], inputs: [], trace }));
 
     const report = inspectGame(dir, "demo");
+    assert.equal(report.stateSchema["mixed[]"].min, 99);
+    assert.equal(report.stateSchema["mixed[]"].maxLength, 2);
     assert.equal(report.stateSchema["grid[][]"].min, 0);
     assert.equal(report.stateSchema["grid[][]"].max, 2048);
     assert.equal(report.stateSchema["speeds[]"].min, 1);

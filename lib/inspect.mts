@@ -9,6 +9,8 @@ export interface FieldStats {
   types: string[];
   min?: number;
   max?: number;
+  minLength?: number;
+  maxLength?: number;
   samples: string[];
 }
 
@@ -37,7 +39,7 @@ export interface InspectReport {
   };
 }
 
-function recordField(map: Map<string, { types: Set<string>; min: number; max: number; hasNum: boolean; samples: Set<string> }>, fieldPath: string, value: unknown, depth = 0): void {
+function recordField(map: Map<string, { types: Set<string>; min: number; max: number; hasNum: boolean; minLength?: number; maxLength?: number; samples: Set<string> }>, fieldPath: string, value: unknown, depth = 0): void {
   if (depth > 4) return;
   if (value === null) {
     let e = map.get(fieldPath);
@@ -49,9 +51,8 @@ function recordField(map: Map<string, { types: Set<string>; min: number; max: nu
     let e = map.get(fieldPath);
     if (!e) { e = { types: new Set(), min: Infinity, max: -Infinity, hasNum: false, samples: new Set() }; map.set(fieldPath, e); }
     e.types.add(`array(len)`);
-    e.hasNum = true;
-    if (value.length < e.min) e.min = value.length;
-    if (value.length > e.max) e.max = value.length;
+    e.minLength = Math.min(e.minLength ?? Infinity, value.length);
+    e.maxLength = Math.max(e.maxLength ?? -Infinity, value.length);
     for (const item of value) {
       recordField(map, `${fieldPath}[]`, item, depth + 1);
     }
@@ -125,7 +126,7 @@ export function inspectGame(root: string, game: string): InspectReport {
   let dtMin = Infinity;
   let dtMax = -Infinity;
 
-  const fieldMap = new Map<string, { types: Set<string>; min: number; max: number; hasNum: boolean; samples: Set<string> }>();
+  const fieldMap = new Map<string, { types: Set<string>; min: number; max: number; hasNum: boolean; minLength?: number; maxLength?: number; samples: Set<string> }>();
 
   for (const c of cases) {
     if (!c.raw) continue;
@@ -167,7 +168,9 @@ export function inspectGame(root: string, game: string): InspectReport {
     const e = fieldMap.get(key)!;
     stateSchema[key] = {
       types: [...e.types].sort(),
-      ...(e.hasNum ? { min: e.min, max: e.max } : {}),
+      ...(e.hasNum ? { min: e.min, max: e.max } :
+        e.minLength !== undefined ? { min: e.minLength, max: e.maxLength } : {}),
+      ...(e.hasNum && e.minLength !== undefined ? { minLength: e.minLength, maxLength: e.maxLength } : {}),
       samples: [...e.samples],
     };
   }
@@ -207,8 +210,9 @@ export function formatInspectReport(r: InspectReport): string {
   ];
   for (const [k, s] of Object.entries(r.stateSchema)) {
     const range = s.min !== undefined ? ` range=${s.min}..${s.max}` : "";
+    const length = s.minLength !== undefined ? ` length=${s.minLength}..${s.maxLength}` : "";
     const samp = s.samples.length ? ` samples=[${s.samples.join(", ")}]` : "";
-    lines.push(`  - ${k || "(root)"}: ${s.types.join("|")}${range}${samp}`);
+    lines.push(`  - ${k || "(root)"}: ${s.types.join("|")}${range}${length}${samp}`);
   }
   if (r.originalHotspots.files > 0) {
     lines.push(``, `## Original source hotspots (${r.originalHotspots.files} code files)`);
