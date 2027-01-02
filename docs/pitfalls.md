@@ -282,3 +282,11 @@ Omit `only` to record all cases; an explicit empty list is also an error, not a 
 `path.resolve` does not follow symlinks and `readFileSync` does, so a link inside the served folder pointing outside
 it returned the outside file. Judge the `realpath` of the target against the real folder, and keep a symlink that
 stays inside working.
+
+**A lexical sandbox check let a symlink write outside the game folder and overwrite a case.** The build
+sandbox judged `read_file` / `write_file` paths with `path.resolve` plus a prefix check, and the oracle
+protection (`cases/`, `record.mjs`, `game.json`) compared the same lexical path. `path.resolve` does not
+follow symlinks and the fs calls do, so `games/<game>/escape -> /outside` wrote outside the folder and
+`games/<game>/alias -> games/<game>/cases` replaced a recorded case. Judge the real target (for a write
+that does not exist yet, the real nearest ancestor plus the rest, resolving a dangling link by hand)
+against the real folders, oracle check included, and keep a link that stays inside working.

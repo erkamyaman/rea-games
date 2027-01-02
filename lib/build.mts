@@ -119,7 +119,34 @@ export const BUILD_TOOLS = [
 
 function isInside(parent: string, child: string): boolean {
   const rel = path.relative(parent, child);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+// The real path a target names, following symlinks: path.resolve does not, but the fs calls
+// below do, so a link inside the game folder could read or write outside it, or alias an
+// oracle file (cases/, record.mjs) past its lexical check. A write target may not exist yet,
+// and a link may dangle, so walk up to the nearest existing ancestor (resolving a dangling
+// link by hand) and re-attach the rest.
+function realTarget(target: string): string {
+  let cur = target;
+  const rest: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    try {
+      return path.join(fs.realpathSync(cur), ...rest);
+    } catch { /* not there (yet): look at the parent, or through a dangling link */ }
+    let st;
+    try { st = fs.lstatSync(cur); } catch { st = undefined; }
+    if (st?.isSymbolicLink()) {
+      cur = path.resolve(path.dirname(cur), fs.readlinkSync(cur));
+      continue;
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) return path.join(cur, ...rest);
+    rest.unshift(path.basename(cur));
+    cur = parent;
+  }
+  // A symlink loop: name a path inside no allowed folder, so every check refuses it.
+  return path.join(path.parse(target).root, ".symlink-loop", ...rest);
 }
 
 function walkFiles(baseDir: string, maxFiles = 200): string[] {
@@ -148,6 +175,12 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
     path.resolve(gameDir, "record.mjs"),
     path.resolve(gameDir, "game.json"),
   ]);
+  // The same boundaries as real paths, for judging a target that reaches them through a link.
+  const realGameDir = realTarget(gameDir);
+  const realOrigDir = realTarget(origDir);
+  const realCasesDir = realTarget(casesDir);
+  const realSpecDoc = realTarget(specDoc);
+  const realProtectedFiles = new Set([...protectedFiles].map(realTarget));
 
   return function execTool(name: string, rawArgs: Record<string, unknown>): { output: string; verified: boolean } {
     if (name === "inspect_game") {
@@ -161,7 +194,8 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
     if (name === "list_files") {
       const rel = String(rawArgs.dir ?? "");
       const target = path.resolve(resolvedRoot, rel);
-      if (!isInside(gameDir, target) && !isInside(origDir, target)) {
+      const real = realTarget(target);
+      if ((!isInside(gameDir, target) && !isInside(origDir, target)) || (!isInside(realGameDir, real) && !isInside(realOrigDir, real))) {
         return { output: `Error: list_files only allowed inside games/${game} or originals/${game}`, verified: false };
       }
       if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
@@ -174,7 +208,9 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
     if (name === "read_file") {
       const rel = String(rawArgs.path ?? "");
       const target = path.resolve(resolvedRoot, rel);
-      const allowed = isInside(gameDir, target) || isInside(origDir, target) || target === specDoc;
+      const real = realTarget(target);
+      const allowed = (isInside(gameDir, target) || isInside(origDir, target) || target === specDoc)
+        && (isInside(realGameDir, real) || isInside(realOrigDir, real) || real === realSpecDoc);
       if (!allowed) {
         return { output: `Error: read_file only allowed inside games/${game}, originals/${game}, or docs/game-md.md`, verified: false };
       }
@@ -196,10 +232,11 @@ export function createSandboxExecutor(root: string, game: string, port: string) 
       const rel = String(rawArgs.path ?? "");
       const content = String(rawArgs.content ?? "");
       const target = path.resolve(resolvedRoot, rel);
-      if (!isInside(gameDir, target) || target === gameDir) {
+      const real = realTarget(target);
+      if (!isInside(gameDir, target) || target === gameDir || !isInside(realGameDir, real) || real === realGameDir) {
         return { output: `Error: write_file only allowed inside games/${game}/`, verified: false };
       }
-      if (protectedFiles.has(target) || isInside(casesDir, target)) {
+      if (protectedFiles.has(target) || isInside(casesDir, target) || realProtectedFiles.has(real) || isInside(realCasesDir, real)) {
         return { output: `Error: refusing to overwrite verification oracle file: ${rel}`, verified: false };
       }
       fs.mkdirSync(path.dirname(target), { recursive: true });
