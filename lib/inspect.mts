@@ -52,8 +52,7 @@ function recordField(map: Map<string, { types: Set<string>; min: number; max: nu
     e.hasNum = true;
     if (value.length < e.min) e.min = value.length;
     if (value.length > e.max) e.max = value.length;
-    const objects = value.filter((v) => typeof v === "object" && v !== null && !Array.isArray(v));
-    for(const item of objects) {
+    for (const item of value) {
       recordField(map, `${fieldPath}[]`, item, depth + 1);
     }
 
